@@ -14,8 +14,13 @@ You own the rules, the parts, the descent and the fiction.
 3. Sound landing on a bell in the same tick is one blow worth (sum) x (count). Two equal sounds make four: coherent
    sources add as the square. This is the engine of the whole game, so timing and geometry are the same puzzle.
 4. A bell rings once per strike and swallows what comes later. No loops, and a weak early sound *spoils* a bell.
-5. A cast bell is an entire board. Struck, it plays that board; whatever left the frame leaves the bell, same
+5. **Casting.** A cast bell is an entire board. Struck, it plays that board; whatever left the frame leaves the bell, same
    direction, same tick. No approximation, so nesting is exact at any depth.
+   Struck by n sounds at once it plays n rounds, each starting where the last ended, and only the last gets out. So
+   merging is a factor for ordinary bells and an *exponent* for cast ones: ordinary bells do the timing, a cast bell
+   spends it. Loudness stays linear, because n is a count and not a loudness.
+6. A frame bears one cast bell, then two, then three (`hang`). Without this, a solid chain of cast bells wins whatever
+   rule 5 says. Copies are allowed: forcing distinct bells only added busywork.
 
 Parts: reed (1 mouth), fork (2 at 60), yoke (2 at 120), slow (holds a tick), twin (rings twice), kin (hears its own
 colour anywhere), crown (6), other (hears the opposite cell; secret).
@@ -36,7 +41,9 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
 
 ## Progression
 `data/strata.json`: loudness needed, what it gives, two lines. Run `prove.mjs` after any change and read its table.
-- need/solver: 0.5 to 0.9 is a tight puzzle, below 0.3 a playground. Alternate them. Above 0.9 is a wall.
+- need/solver: before casting, 0.5 to 0.9 is a tight puzzle, below 0.3 a playground, above 0.9 a wall. Each nest
+  compounds a player's shortfall (0.7 as good per level is 0.5 after two, 0.35 after three), so aim lower as it deepens.
+- brute: the same cast bells with only reeds around them. If this comes near solver, casting has broken again.
 - clumsy: median of a player who edits at random 250 times. Early strata should mostly clear; after casting, near 0%
   is right, because casting badly on purpose should not work.
 - The jump at stratum 5 to 6 is the tipping point. Protect it.
@@ -44,4 +51,5 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
 ## Open questions
 - Does the twin get understood? One-focus boards make it look like a reed (playtest 1).
 - Do players discover the answer, or take it for ambience?
-- After the ending: is a wider frame enough reason to stay?
+- After the ending he asked for more at once (playtest 2). The wider frame has to become a place.
+- Is the power found from the hover arithmetic alone? If not, change how a multiple blow on a cast bell looks and sounds.

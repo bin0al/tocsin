@@ -23,7 +23,7 @@ test('there is a proof for every stratum', () => assert.equal(proofs.length, scr
 for (const proof of proofs) {
   test(`stratum ${proof.stratum + 1} can be reached`, () => {
     const g = stage(proof), allowed = new Set(g.have.parts), direct = new Set();
-    const check = (b) => { for (const x of Object.values(b.bells)) { if (g.pool[x.part]) check(g.pool[x.part]); else assert.ok(allowed.has(x.part), x.part + ' is not unlocked yet'); } assert.ok(b.radius <= g.have.radius); };
+    const check = (b) => { for (const x of Object.values(b.bells)) { if (g.pool[x.part]) check(g.pool[x.part]); else assert.ok(allowed.has(x.part), x.part + ' is not unlocked yet'); } assert.ok(b.radius <= g.have.radius); assert.ok(g.hung(b) <= g.have.hang, 'too many cast bells on one frame'); };
     check(g.board);
     for (const x of Object.values(g.board.bells)) if (g.pool[x.part]) direct.add(x.part);
     assert.ok(direct.size <= g.have.slots);

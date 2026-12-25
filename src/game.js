@@ -6,6 +6,9 @@ import { parseBig } from './num.js';
 const hash = (s) => { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { a = (a * 33) ^ s.charCodeAt(i); b = (b * 33) ^ s.charCodeAt(i); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
 const canon = (b) => JSON.stringify([b.radius, b.hammer, Object.keys(b.bells).sort().map((k) => [k, b.bells[k].part, b.bells[k].rot])]);
 
+// Saves from before cast bells changed (v1) come back to the stratum that first gives one.
+const RECAST = 5;
+
 export class Game {
   constructor(partList, script, saved) {
     this.base = Object.fromEntries(partList.map((p) => [p.id, p]));
@@ -58,9 +61,13 @@ export class Game {
   redo() { return this.step(this.future, this.past); }
 
   at(q, r) { return this.board.bells[key(q, r)]; }
+  // A frame bears only so many cast bells, however good they are.
+  hung(board = this.board) { return Object.values(board.bells).filter((b) => this.pool[b.part]).length; }
+  canHang(q, r, part) { return !this.pool[part] || this.hung() - (this.pool[this.at(q, r)?.part] ? 1 : 0) < this.have.hang; }
   place(q, r, part, rot) {
-    if (!inside(q, r, this.board.radius)) return;
+    if (!inside(q, r, this.board.radius) || !this.canHang(q, r, part)) return false;
     this.commit({ ...this.board, bells: { ...this.board.bells, [key(q, r)]: { part, rot } } });
+    return true;
   }
   turn(q, r, by) {
     const b = this.at(q, r);
@@ -144,15 +151,30 @@ export class Game {
     const pool = {}, keep = (b) => { for (const { part } of Object.values(b.bells)) if (this.pool[part] && !pool[part]) { keep(this.pool[part]); pool[part] = this.pool[part]; } };
     keep(this.board);
     for (const id of this.shelf) if (id && !pool[id]) { keep(this.pool[id]); pool[id] = this.pool[id]; }
-    return { v: 1, board: this.board, shelf: this.shelf, pool, reached: this.reached, best: this.best.toString(), secret: this.secret, records: this.records };
+    return { v: 2, board: this.board, shelf: this.shelf, pool, reached: this.reached, best: this.best.toString(), secret: this.secret, records: this.records };
   }
   restore(d) {
-    if (d.v !== 1) return;
+    if (d.v === 1) d = this.recast(d);
+    if (d.v !== 2) return;
     const remap = {}; // pool is stored children-first, so each board's parts already exist
     const fix = (b) => ({ ...b, bells: Object.fromEntries(Object.entries(b.bells).map(([k, x]) => [k, { ...x, part: remap[x.part] || x.part }])) });
     for (const [id, b] of Object.entries(d.pool)) remap[id] = this.define(fix(b));
     this.board = fix(d.board);
     this.shelf = d.shelf.map((id) => id && remap[id]);
     this.reached = d.reached; this.best = BigInt(d.best); this.secret = d.secret; this.records = d.records;
+  }
+  // Everything earned before the first cast bell still stands. Past that, only what the frame can hold.
+  recast(d) {
+    this.secret = d.secret; this.reached = Math.min(d.reached, RECAST); this.refresh();
+    const { parts, radius, slots, hang } = this.have, all = (b, ok) => b.radius <= radius && Object.values(b.bells).every((x) => ok(x.part));
+    const pool = Object.fromEntries(Object.entries(d.pool).filter(([, b]) => all(b, (p) => parts.includes(p))));
+    const keep = all(d.board, (p) => parts.includes(p) || pool[p]) && Object.values(d.board.bells).filter((x) => pool[x.part]).length <= hang;
+    return {
+      v: 2, pool, secret: d.secret, reached: this.reached,
+      board: keep ? d.board : { radius, hammer: [0, 0], bells: {} },
+      shelf: d.shelf.filter((id) => pool[id]).slice(0, slots),
+      best: (d.reached > RECAST ? this.strata[RECAST - 1].need : BigInt(d.best)).toString(),
+      records: Object.fromEntries(Object.entries(d.records).filter(([i]) => i < RECAST)),
+    };
   }
 }

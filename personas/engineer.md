@@ -4,7 +4,7 @@ You own correctness, speed of iteration, and tools.
 ## Shape
 | File | Job |
 | --- | --- |
-| `src/sim.js`, `src/hex.js` | The rulebook. Pure. Works on BigInt (game) or Number (solver) through `one`. |
+| `src/sim.js`, `src/hex.js` | The rulebook. Pure. `EXACT` BigInt arithmetic for the game, `LOG` (log10) for the solver. |
 | `src/game.js` | State, undo, casting, unlocks, saving. No DOM. |
 | `src/main.js` | Layout, playback, drawing, glue. |
 | `src/art.js`, `shaft.js`, `font.js`, `color.js` | Procedural sprites, the shaft, pixel font, OKLCH. |
@@ -14,9 +14,10 @@ You own correctness, speed of iteration, and tools.
 
 ## Facts worth knowing
 - A board's behaviour is linear, so a cast bell is reduced to an impulse response (total plus timed exits) once and
-  scaled after that. This is why depth costs almost nothing.
+  scaled (or raised to a small power) after that. This is why depth costs almost nothing.
 - Cast bells are immutable and content-addressed (`#hash`). Saves store the pool children-first. Bump `v` in
-  `dump()` and migrate if the format changes; he will have saves he cares about.
+  `dump()` and migrate if the format or the rules change; he has saves he cares about. v1 saves go through
+  `recast()`, and `main.js` keeps the original under `tocsin.save.v1`.
 - Results are exact BigInts. Only `show()` rounds.
 - `flights` is capped for drawing and never affects results.
 - `window.tocsin` exposes the live game. `tocsin.reset()` clears the save.

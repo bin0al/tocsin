@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { simulate, respond } from '../src/sim.js';
+import { simulate, respond, LOG } from '../src/sim.js';
 import { Game } from '../src/game.js';
 import { parseBig, show, log10 } from '../src/num.js';
 import { cells, key, pitchOf } from '../src/hex.js';
@@ -46,13 +46,64 @@ test('a cast bell sounds exactly like the board it was made from', () => {
   assert.equal(outer.exits.length, new Set(inner.exits.map((e) => e.dir + '@' + e.tick)).size);
   // A lone bell on the rim, cast, is indistinguishable from the bell itself.
   const rim = respond(board(1, [1, 0], { '1,0': b('reed') }), parts);
-  assert.deepEqual(rim, { total: 1n, ticks: 1, exits: [{ dir: 0, tick: 1, sum: 1n, n: 1n }] });
+  assert.deepEqual(rim, { total: 1n, ticks: 1, exits: [{ dir: 0, tick: 1, sum: 1n }] });
 });
+
+// fork, then two ways round to (0,-1): two sounds of 1 land there together. A reed passes the result on.
+const into = (at, then) => board(2, [-2, 0], { '-2,0': b('fork'), '-1,0': b('reed', 1), '-1,-1': b('reed'), '0,-1': b(at), '1,-1': b(then) });
 
 test('loudness is linear: strike a cast bell k times harder, everything is k times louder', () => {
   const all = { ...parts, c: { id: 'c', response: respond(diamond, parts) } };
-  const s = simulate(board(2, [-2, 0], { '-2,0': b('fork'), '-1,0': b('reed', 1), '-1,-1': b('reed'), '0,-1': b('c') }), all);
-  assert.equal(s.rings.find((r) => r.cell === '0,-1').gain, 4n * 7n);
+  const s = simulate(into('reed', 'c'), all);
+  assert.equal(s.rings.find((r) => r.cell === '1,-1').gain, 4n * 7n);
+});
+
+test('sounds landing together on a cast bell are a power of it, and only the last round gets out', () => {
+  const response = respond(diamond, parts), s = simulate(into('c', 'reed'), { ...parts, c: { id: 'c', response } });
+  assert.equal(s.rings.find((r) => r.cell === '0,-1').gain, 4n * 7n ** 2n);
+  const out = s.flights.filter((f) => f.path[0].join() === '0,-1').map((f) => f.sum);
+  assert.deepEqual(out, response.exits.map((e) => 4n * 7n * e.sum));
+});
+
+test('the log-scale rulebook the solver uses agrees with the exact one', () => {
+  const exact = { ...parts, c: { id: 'c', response: respond(diamond, parts) } }, log = { ...parts, c: { id: 'c', response: respond(diamond, parts, LOG) } };
+  for (const bd of [diamond, into('reed', 'c'), into('c', 'c'), into('c', 'twin')]) {
+    assert.ok(Math.abs(log10(simulate(bd, exact).total) - simulate(bd, log, { math: LOG }).total) < 1e-9);
+  }
+});
+
+test('a frame bears only so many cast bells, but one can be swapped for another', () => {
+  const g = new Game(list, script);
+  g.reached = 5; g.refresh();
+  g.commit({ ...diamond, radius: 2 });
+  const id = g.cast(0);
+  assert.equal(g.have.hang, 1);
+  assert.ok(g.place(0, 0, id, 0));
+  assert.equal(g.place(1, 0, id, 0), false);
+  assert.ok(g.place(1, 0, 'reed', 0));
+  g.turn(0, 0, 1);
+  assert.equal(g.at(0, 0).rot, 1);
+  assert.equal(g.hung(), 1);
+});
+
+test('a save from before the change keeps what still stands', () => {
+  const chain = { radius: 3, hammer: [0, 0], bells: { '0,0': b('#deep'), '1,0': b('#a'), '3,0': b('crown') } };
+  const old = {
+    v: 1, board: chain, shelf: ['#deep', '#a', null], reached: 14, best: (10n ** 2043n).toString(), secret: false,
+    pool: { '#a': { ...diamond, radius: 2 }, '#deep': { radius: 2, hammer: [0, 0], bells: { '0,0': b('#a'), '1,0': b('#a') } } },
+    records: { 0: { metal: 3, ticks: 3 }, 12: { metal: 9, ticks: 9 } },
+  };
+  const g = new Game(list, script, JSON.parse(JSON.stringify(old)));
+  assert.equal(g.reached, 5);
+  assert.deepEqual([g.best, g.board.radius, g.hung(), Object.keys(g.board.bells).length], [500n, 2, 0, 0]);
+  assert.deepEqual(Object.keys(g.records), ['0']);
+  assert.equal(g.shelf.length, 1);
+  assert.equal(g.metalOf(g.pool[g.shelf[0]]), 4);
+  assert.equal(new Game(list, script, JSON.parse(JSON.stringify(g.dump()))).reached, 5);
+  // Someone who had not got that far loses nothing at all.
+  const early = { v: 1, board: diamond, shelf: [], reached: 2, best: '13', secret: false, pool: {}, records: {} };
+  const h = new Game(list, script, early);
+  assert.deepEqual([h.reached, h.best, h.sim.total], [2, 13n, 7n]);
 });
 
 test('kin hears its own colour; other hears the opposite cell', () => {

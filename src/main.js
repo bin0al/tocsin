@@ -22,7 +22,7 @@ addEventListener('resize', fit); fit();
 const load = (f) => fetch(new URL('../data/' + f, import.meta.url)).then((r) => r.json());
 const [partList, script] = await Promise.all([load('parts.json'), load('strata.json')]);
 let saved = null;
-if (!new URLSearchParams(location.search).has('fresh')) try { saved = JSON.parse(localStorage.getItem(SAVE)); } catch { /* unreadable save: start again */ }
+if (!new URLSearchParams(location.search).has('fresh')) try { saved = JSON.parse(localStorage.getItem(SAVE)); if (saved?.v === 1) localStorage.setItem(SAVE + '.v1', JSON.stringify(saved)); } catch { /* unreadable save: start again */ }
 const game = new Game(partList, script, saved);
 const shaft = new Shaft(game);
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(game.dump())); } catch { /* storage unavailable */ } };
@@ -106,8 +106,11 @@ function settle() {
   ui.shown = p.sim.total;
   ui.best = Math.max(ui.best, shaft.depth(log10(p.sim.total)));
   ui.reached = game.reached;
-  if (p.after > p.before) ui.lore = { i: p.after - 1, t: ui.time };
-  if (p.unison) ui.lore = { i: 'secret', t: ui.time };
+  // One strike can break several strata. Every one of them gets read out, in order.
+  const said = [...(ui.lore?.next ?? [])];
+  for (let i = p.before; i < p.after; i++) said.push(i);
+  if (p.unison) said.push('secret');
+  if (p.after > p.before || p.unison) ui.lore = { i: said[0], t: ui.time, next: said.slice(1) };
   game.refresh(); save();
   if (p.before < game.strata.length && p.after === game.strata.length) ui.outro = { t: 0 };
 }
@@ -119,7 +122,8 @@ const verbs = {
   act() {
     const h = hand(), [q, r] = ui.cur;
     if (h.slot !== undefined && !h.id) return verbs.cast(h.slot);
-    if (game.at(q, r)) game.turn(q, r, 1); else game.place(q, r, h.id, ui.rot);
+    if (game.at(q, r)) game.turn(q, r, 1);
+    else if (!game.place(q, r, h.id, ui.rot)) { ui.shake = [ui.sel, 0.3]; audio.thud(); return; }
     audio.tick(game.at(q, r).rot); touch();
   },
   turn(by) {
@@ -207,8 +211,14 @@ const scrubTo = (x) => { ui.scrub = Math.max(0, Math.min(1, (x - TL.x) / TL.w)) 
 const poll = listen(canvas, (fx, fy) => [fx * VW, fy * VH], verbs);
 
 // --- update
+const lines = (i) => (i === 'secret' ? script.secret : game.strata[i]);
+const readTime = (i) => 3.8 + (lines(i).ringers.length + lines(i).survey.length) / 30;
 function update(dt) {
   ui.time += dt; ui.idle += dt;
+  if (ui.lore) {
+    if (ui.play || ui.outro) ui.lore.t += dt; // wait to be read
+    else if (ui.lore.next.length && ui.time - ui.lore.t > readTime(ui.lore.i)) ui.lore = { i: ui.lore.next[0], t: ui.time, next: ui.lore.next.slice(1) };
+  }
   ui.shake[1] = Math.max(0, ui.shake[1] - dt);
   if (ui.fold && (ui.fold.t += dt * 2.6) >= 1) ui.fold = null;
   const p = ui.play;
@@ -301,7 +311,6 @@ function drawFrame() {
       ctx.fillStyle = hot(pc, 0.85);
       ctx.fillRect(Math.round(x) - s, Math.round(y), s * 2 + 1, 1); ctx.fillRect(Math.round(x), Math.round(y) - s, 1, s * 2 + 1);
       if (s > 1) ctx.fillRect(Math.round(x) - s + 1, Math.round(y) - s + 1, s * 2 - 1, s * 2 - 1);
-      if (f.n > 1n) { ctx.fillStyle = UI.bright; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); }
     }
   }
   if (ui.reply) {
@@ -328,7 +337,7 @@ function drawHand() {
   if (ui.drag?.bell) { const b = ui.drag.bell; if (Math.hypot(ui.mouse[0] - ui.drag.x, ui.mouse[1] - ui.drag.y) > 8) sprite(bell(game.parts[b.part], b.rot, { hue: 0 }), ...ui.mouse); return; }
   const near = ui.device !== 'mouse' || (ui.over?.cell && !ui.over.hammer);
   if (!near || ui.drag?.hammer) return;
-  if (!game.at(...ui.cur) && h.id) { ctx.globalAlpha = 0.45; sprite(bell(game.parts[h.id], ui.rot, { hue: hueOf(pitchClass(...ui.cur)) }), x, y); ctx.globalAlpha = 1; }
+  if (!game.at(...ui.cur) && h.id) { ctx.globalAlpha = 0.45; sprite(bell(game.parts[h.id], ui.rot, { state: game.canHang(...ui.cur, h.id) ? 'bronze' : 'silent', hue: hueOf(pitchClass(...ui.cur)) }), x, y); ctx.globalAlpha = 1; }
   ctx.strokeStyle = ui.device === 'mouse' ? UI.dim : UI.bright; hexPath(ctx, x, y, 0.98); ctx.stroke();
 }
 
@@ -347,6 +356,11 @@ function drawTray() {
       else if (game.canCast()) { ctx.fillStyle = UI.faint; ctx.fillRect(cx - 1, cy - 1, 3, 3); }
     }
   });
+  // One mark for every cast bell the frame will bear, filled as they are hung.
+  for (let i = 0; i < game.have.hang; i++) {
+    const x = 19 + i * 11, full = i < game.hung(); hexPath(ctx, x, 200, 0.2);
+    ctx.strokeStyle = full ? UI.bright : UI.dim; ctx.stroke(); if (full) { ctx.fillStyle = UI.text; ctx.fill(); }
+  }
   if (ui.fold) {
     const { board, slot, t } = ui.fold, b = itemAt(game.have.parts.length + slot), e = t * t * (3 - 2 * t);
     for (const k in board.bells) {
@@ -387,8 +401,9 @@ function drawReadout() {
   if (rs.length && !ui.play) {
     const s = rs.slice(0, 2).map((r) => {
       const each = r.blows.length <= 4 ? r.blows.map((b) => show(b.sum)).join(' + ') : show(r.sum);
-      const blow = r.n > 1n ? (r.blows.length > 1 && r.blows.length <= 4 ? `(${each})` : each) + ` \u00d7 ${r.n} = ${show(r.loud)}` : show(r.loud);
-      return r.gain !== r.loud ? `${blow} \u00d7 ${show(r.gain / r.loud)} = ${show(r.gain)}` : blow;
+      const blow = r.n > 1 ? (r.n <= 4 ? `(${each})` : each) + ` \u00d7 ${r.n}` : each, cast = game.parts[game.board.bells[r.cell].part].response;
+      if (cast) return `${blow} \u00d7 ${show(cast.total)}${r.n > 1 ? '^' + r.n : ''} = ${show(r.gain)}`;
+      return r.n > 1 ? `${blow} = ${show(r.loud)}` : blow;
     }).join('    ');
     text(ctx, s, BX, 301, UI.text, { align: 0.5 });
   }
@@ -397,7 +412,7 @@ function drawReadout() {
 function drawLore() {
   const pick = ui.picked >= 0 ? ui.picked : ui.lore?.i;
   if (pick === undefined || (ui.play && ui.picked < 0)) return;
-  const e = pick === 'secret' ? script.secret : game.strata[pick];
+  const e = lines(pick);
   let n = ui.picked >= 0 ? 1e9 : Math.floor((ui.time - ui.lore.t - 0.3) * 42), y = 8;
   for (const [s, c] of [[e.ringers, UI.warm], [e.survey, UI.cool]]) {
     for (const line of wrap(s, 340)) { if (n > 0) text(ctx, line.slice(0, n), 126, y, c); n -= line.length; y += 11; }
@@ -412,9 +427,11 @@ const HINTS = {
   keys: ['wasd move', 'e place, turn', 'x lift', 'h hammer', 'tab choose', 'space strike', 'c cast'],
   pad: ['A place, turn', 'B lift', 'X hammer', 'Y strike', 'LB RB choose', 'LT RT time', 'start cast'],
 };
+const READ = { mouse: 'point here to read', keys: '[ ] read', pad: 'right stick read' };
 function drawHints() {
   const s = HINTS[ui.device].filter((h) => !h.endsWith('cast') || game.have.slots).join('    ');
   text(ctx, s, BX, 347, UI.faint, { align: 0.5 });
+  if (ui.reached && ui.picked < 0) text(ctx, READ[ui.device], SX, 349, UI.faint);
 }
 
 // The view from further up.
