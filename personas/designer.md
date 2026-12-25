@@ -42,6 +42,6 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
 - The jump at stratum 5 to 6 is the tipping point. Protect it.
 
 ## Open questions
-- Does anyone find merging without help? If not, make simultaneous arrivals look and sound more special.
+- Does the twin get understood? One-focus boards make it look like a reed (playtest 1).
 - Do players discover the answer, or take it for ambience?
 - After the ending: is a wider frame enough reason to stay?

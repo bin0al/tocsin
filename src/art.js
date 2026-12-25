@@ -28,8 +28,8 @@ const memo = new Map();
 const cached = (k, make) => { if (!memo.has(k)) memo.set(k, make()); return memo.get(k); };
 
 // A bell seen from above: a dome with a flared mouth for each direction it speaks in.
-export function bell(part, rot, { size = 1, state = 'bronze', hue = null } = {}) {
-  const k = [part.id, rot, size, state, part.link === 'kin' ? hue : ''].join('|');
+export function bell(part, rot, { size = 1, state = 'bronze', hue = null, used = 0 } = {}) {
+  const k = [part.id, rot, size, state, part.link === 'kin' ? hue : '', used].join('|');
   return cached(k, () => {
     const N = Math.ceil(37 * size) | 1, c = (N - 1) / 2, R = 8.6;
     const metal = METAL[state === 'silent' ? 'silent' : part.cast ? 'iron' : 'bronze'];
@@ -57,7 +57,7 @@ export function bell(part, rot, { size = 1, state = 'bronze', hue = null } = {})
       if (part.link === 'other' && r < 5) return (x * 0.5 + y * 0.87 > 0) ? metal[6] : metal[0];
       if (part.lag && r < 5.2 && r > 3.2) return metal[0];
       if (part.lag && r <= 1.6) return metal[1];
-      if (part.twice && ((r < 6.6 && r > 5.4) || (r < 3 && r > 1.6))) return metal[1];
+      if (part.twice && ((r < 6.6 && r > 5.4) || (!used && r < 3 && r > 1.6))) return metal[1];
       const lit = (h - field(x + 1, y + 1)) * 1.6 + h * 0.62 + 0.02;
       return metal[Math.max(1, Math.min(6, Math.round(lit * 6 + d * 0.9)))];
     });

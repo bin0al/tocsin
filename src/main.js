@@ -281,8 +281,10 @@ function drawFrame() {
   for (const k in board.bells) {
     const b = board.bells[k], [q, r] = unkey(k), rs = ringAt.get(k);
     if (ui.drag?.bell && key(...ui.drag.from) === k && Math.hypot(ui.mouse[0] - ui.drag.x, ui.mouse[1] - ui.drag.y) > 8) continue;
-    const spent = busy && rs && age(rs[rs.length - 1]) > 1.2;
-    sprite(bell(game.parts[b.part], b.rot, { state: !rs || spent ? 'silent' : 'bronze', hue: hueOf(pitchClass(q, r)) }), ...at(q, r));
+    // Grey means it cannot ring again this strike, so a bell with a ring left in it stays bronze.
+    const part = game.parts[b.part], used = busy && rs ? rs.filter((x) => age(x) > 1.2).length : 0;
+    const spent = used >= (part.twice ? 2 : 1);
+    sprite(bell(part, b.rot, { state: !rs || spent ? 'silent' : 'bronze', hue: hueOf(pitchClass(q, r)), used }), ...at(q, r));
   }
   if (busy) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';

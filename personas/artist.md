@@ -6,7 +6,7 @@ You own how it looks, sounds and handles.
 - Colour is a language. The resting screen is near-monochrome violet-black with bronze. Hue appears only where it
   *means* pitch: cell pips, rings, sound in flight, timeline bars. Never use hue as decoration.
 - All colours come from OKLCH via `src/color.js`, so different hues keep equal lightness.
-- Bronze: made by hand. Iron: cast from a board, wearing a map of its insides. Grey: will not ring.
+- Bronze: made by hand. Iron: cast from a board, wearing a map of its insides. Grey: cannot ring (again) this strike.
 - White-ish (`UI.bright`) is for the one thing that needs attention now.
 - The two voices are warm (ringers) and cool (survey), and never named on screen.
 - Serious through proportion, light and motion, not detail for its own sake.

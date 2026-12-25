@@ -20,7 +20,8 @@ Read the one that fits the work. Each file holds that role's standards and the k
 | [artist](personas/artist.md) | look, sound, interface | |
 | [engineer](personas/engineer.md) | architecture, tests, tools, deployment | |
 
-Plan: [docs/roadmap.md](docs/roadmap.md) (dependency graph, SPOILERS). Play history: [docs/playtests.md](docs/playtests.md).
+Plan: [docs/roadmap.md](docs/roadmap.md) (dependency graph, SPOILERS).
+Play history: [docs/playtests.md](docs/playtests.md) (SPOILERS).
 Taste profile: `inspo/user-taste.md` (long; the hats already carry what matters).
 
 ## Commands

@@ -3,9 +3,9 @@
 ```mermaid
 graph TD
   slice[First shaft: 14 strata, casting, answer, ending]:::done --> play1[Blind playtest 1]:::next
-  slice --> deploy[GitHub Pages]:::next
+  slice --> deploy[GitHub Pages]:::done
   deploy --> play1
-  play1 --> onboard[Tune first ten minutes]
+  play1 --> onboard[Tune first ten minutes]:::done
   play1 --> mix[Sound mix by ear]
   play1 --> inside[Look inside: zoom into a cast bell]
   play1 --> valley{Is one shaft enough?}
@@ -22,8 +22,8 @@ graph TD
 | Node | Done when |
 | --- | --- |
 | Deploy | Travis opens a URL, and pushing updates it |
-| Blind playtest 1 | He has played without spoilers and the log holds his words |
-| Tune first ten minutes | He, or a fresh player, casts a bell without being told to |
+| Blind playtest 1 | He has played without spoilers and the log holds his words. Under way: first hour logged |
+| Tune first ten minutes | He, or a fresh player, casts a bell without being told to. Met in playtest 1, no tuning needed |
 | Sound mix | He leaves the sound on |
 | Look inside | Any cast bell can be entered during a paused strike, to any depth |
 | Other six frames | Each needs a different way of thinking; `prove.mjs` covers all of them |
