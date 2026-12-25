@@ -155,6 +155,12 @@ test('unison needs a full, centred, symmetrical peal', () => {
   assert.ok(!g.isUnison(g.sim));
 });
 
+test('every pitch class has a mark of its own', async () => {
+  const { MARKS } = await import('../src/art.js');
+  assert.equal(new Set(MARKS.map(String)).size, 12);
+  assert.ok(MARKS.every((m) => m.length === 5 && m.every((row) => row.length === 5)));
+});
+
 test('numbers', () => {
   assert.equal(parseBig('1e28'), 10n ** 28n);
   assert.equal(show(1234567n), '1 234 567');

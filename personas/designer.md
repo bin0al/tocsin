@@ -49,7 +49,8 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
 - The jump at stratum 5 to 6 is the tipping point. Protect it.
 
 ## Open questions
-- Does the twin get understood? One-focus boards make it look like a reed (playtest 1).
+- The twin is understood but he sees no use for it (playtest 4). The solver says it is the best part on a board to be
+  cast. If he passes the third nest without using it, make it louder in its purpose, not stronger.
 - Do players discover the answer, or take it for ambience?
 - After the ending he asked for more at once (playtest 2). The wider frame has to become a place.
 - Is the power found from the hover arithmetic alone? If not, change how a multiple blow on a cast bell looks and sounds.

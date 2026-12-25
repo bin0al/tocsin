@@ -79,14 +79,21 @@ function castPips(board, rot) {
 
 const hexIn = (x, y, s = 1) => Math.abs(x) <= 17.5 * s && Math.abs(x) * 0.577 + Math.abs(y) <= 20.4 * s;
 
-export const cellSprite = (hue, hot) => cached(`cell|${hue}|${hot}`, () => {
+// Twelve hues are too close to tell apart at a glance, so every pitch class also has a shape of its own.
+export const MARKS = [
+  '..#.. .#.#. #...# .#.#. ..#..', '##### ..... ##### ..... #####', '#...# #...# #...# #...# #####', '..... .###. .###. .###. .....',
+  '#...# .#.#. ..#.. .#.#. #...#', '##### #...# #...# #...# #####', '..... ..#.. .###. ##### .....', '##.## ##.## ..... ##.## ##.##',
+  '..#.. ..#.. ##### ..#.. ..#..', '#.#.# #.#.# #.#.# #.#.# #.#.#', '##### ..#.. ..#.. ..#.. ..#..', '..... ##### .###. ..#.. .....',
+].map((s) => s.split(' '));
+
+export const cellSprite = (pc, hot, lit = false) => cached(`cell|${pc}|${hot}|${lit}`, () => {
   const fill = rgb(hot ? 0.265 : 0.195, 0.03, 295), line = rgb(hot ? 0.42 : 0.285, 0.035, 295), low = rgb(0.165, 0.028, 295);
-  const pip = rgb(0.52, 0.085, hue);
+  const pip = lit ? rgb(0.88, 0.14, hueOf(pc)) : rgb(0.64, 0.11, hueOf(pc));
   return paint(37, 43, (i, j) => {
     const x = i - 18, y = j - 21;
     if (!hexIn(x, y)) return null;
     if (!hexIn(x, y, 0.94)) return line;
-    if (y > 14 && y < 18 && Math.abs(x) < 1.5) return pip;
+    if (MARKS[pc][y - 14]?.[x + 2] === '#') return pip;
     return hexIn(x, y - 2, 0.86) ? fill : low;
   });
 });

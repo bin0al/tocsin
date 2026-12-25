@@ -1,6 +1,28 @@
 # Playtests (SPOILERS)
 Newest first. His words, then our reading of them, kept separate.
 
+## 4. Kin, on the reworked shaft
+**Date, build:** 2026-12-25, 34ff8ff
+**Reached:** stratum 8 (kin) under the new rules, still descending
+**He said:**
+- Struggling with "reliably identifying color pairs for kin; I've now, several times, planned out a series of rings, only
+  to realize after following the timeline that two colors I thought were paired are slightly different." Blames the size
+  of the mark, and hues "so similar that even at a larger size, it may be difficult".
+- "I like the changes to the cast bells so far."
+- The twin is "essentially a reed bell that can be rung twice!", understood "since the previous update". No good use yet:
+  "either only usable in a chain, or in narrow cases where you have two final combinations hitting."
+
+**We think:**
+- Colour was a language with twelve words that differ by 30 degrees of hue. Reading it was never meant to be the puzzle.
+- Keeping a bell bronze while it can still ring did teach the twin, with no text.
+- The twin is sound. On boards without casts (4 parts plus twin, 3 runs each), dropping it cost the solver more than
+  dropping any other part: 1e4.47 to 1e3.94, and every best board rang four or more twins twice. With casts in play the
+  runs vary too much to rank parts. His doubt is a discovery he has not made yet, so nothing was changed.
+
+**So we did:** every colour has its own shape, marks are larger and brighter, and once kin is unlocked, pointing at a cell
+lights the others that share its colour. Told him the twin is worth more than he thinks, not where.
+**Watch for:** does he still misread pairs; does he find the twin's place, probably inside a board he casts; the power.
+
 ## 3. Looking back up
 **Date, build:** 2026-12-25, 85c9a47
 **Reached:** as playtest 2; reread every stratum's lines on hovering

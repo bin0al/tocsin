@@ -265,7 +265,10 @@ function drawFrame() {
   const { board, sim } = game, busy = ui.play || ui.scrub !== null;
   const t = ui.play ? tickAt(ui.play, ui.play.s) : ui.scrub;
   const age = (r) => (ui.play ? ageIn(ui.play, r) : (t - r.tick) * Math.min(1, 40 / Math.max(1, sim.ticks)));
-  for (const [q, r] of cells(board.radius)) sprite(cellSprite(hueOf(pitchClass(q, r)), ui.cur[0] === q && ui.cur[1] === r && !ui.play), ...at(q, r));
+  // Once kin is in hand, the cell under the cursor shows which others share its colour.
+  const pointed = !ui.play && (ui.device !== 'mouse' || (ui.over?.cell && !ui.over.hammer));
+  const like = pointed && game.have.parts.includes('kin') ? pitchClass(...ui.cur) : -1;
+  for (const [q, r] of cells(board.radius)) sprite(cellSprite(pitchClass(q, r), ui.cur[0] === q && ui.cur[1] === r && !ui.play, pitchClass(q, r) === like), ...at(q, r));
 
   const ringAt = new Map();
   for (const r of sim.rings) if (!r.dead) { if (!ringAt.has(r.cell)) ringAt.set(r.cell, []); ringAt.get(r.cell).push(r); }
@@ -295,6 +298,10 @@ function drawFrame() {
     const part = game.parts[b.part], used = busy && rs ? rs.filter((x) => age(x) > 1.2).length : 0;
     const spent = used >= (part.twice ? 2 : 1);
     sprite(bell(part, b.rot, { state: !rs || spent ? 'silent' : 'bronze', hue: hueOf(pitchClass(q, r)), used }), ...at(q, r));
+  }
+  if (like >= 0) for (const [q, r] of cells(board.radius)) {
+    if (pitchClass(q, r) !== like || (q === ui.cur[0] && r === ui.cur[1])) continue;
+    ctx.strokeStyle = hot(like, 0.8); hexPath(ctx, ...at(q, r), 0.92); ctx.stroke();
   }
   if (busy) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -447,7 +454,7 @@ function drawOutro() {
     ctx.globalAlpha = seen * (1 - back) * Math.min(1, u);
     for (const [q, r] of cells(R)) {
       const [x, y] = px(q, r), bb = game.board.bells[key(q, r)];
-      sprite(cellSprite(hueOf(pitchClass(q, r)), pulse > 0.3), ox + x, oy + y);
+      sprite(cellSprite(pitchClass(q, r), pulse > 0.3), ox + x, oy + y);
       if (bb) sprite(bell(game.parts[bb.part], (bb.rot + d * 3) % 6, { state: d === 0 || pulse > 0.1 ? 'bronze' : 'silent', hue: 0 }), ox + x, oy + y);
     }
     ctx.strokeStyle = pulse > 0 ? css(0.6 + pulse * 0.35, 0.05, 80) : UI.faint; ctx.lineWidth = 6;

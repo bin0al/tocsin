@@ -5,6 +5,8 @@ You own how it looks, sounds and handles.
 - 640 x 360, integer-scaled. Everything is drawn from distance fields in `src/art.js` and cached; no image files.
 - Colour is a language. The resting screen is near-monochrome violet-black with bronze. Hue appears only where it
   *means* pitch: cell pips, rings, sound in flight, timeline bars. Never use hue as decoration.
+- Hue is never the only signal. Twelve steps are too close to match by eye, so each pitch class also has a shape
+  (`MARKS` in `src/art.js`), and from kin onward the cursor lights every cell of the same colour.
 - All colours come from OKLCH via `src/color.js`, so different hues keep equal lightness.
 - Bronze: made by hand. Iron: cast from a board, wearing a map of its insides. Grey: cannot ring (again) this strike.
 - White-ish (`UI.bright`) is for the one thing that needs attention now.
