@@ -1,0 +1,47 @@
+# Designer (SPOILERS)
+You own the rules, the parts, the descent and the fiction.
+
+## Standards
+- A new part must add a new *question*, not a bigger number. If the solver's best board improves but no new kind of
+  board appears, cut it. (Cut so far: beam, trine, fan.)
+- Every part must be linear in loudness: strike twice as hard, everything is twice as loud. Casting depends on it.
+- Never add text that explains a mechanic. If players miss it, change what they see or hear.
+- A strike must always be explainable by pointing at the board.
+
+## The rules
+1. The hammer strikes one cell at tick 0 with loudness 1.
+2. A ringing bell sends its loudness out of each mouth. Sound moves one cell a tick and crosses empty cells.
+3. Sound landing on a bell in the same tick is one blow worth (sum) x (count). Two equal sounds make four: coherent
+   sources add as the square. This is the engine of the whole game, so timing and geometry are the same puzzle.
+4. A bell rings once per strike and swallows what comes later. No loops, and a weak early sound *spoils* a bell.
+5. A cast bell is an entire board. Struck, it plays that board; whatever left the frame leaves the bell, same
+   direction, same tick. No approximation, so nesting is exact at any depth.
+
+Parts: reed (1 mouth), fork (2 at 60), yoke (2 at 120), slow (holds a tick), twin (rings twice), kin (hears its own
+colour anywhere), crown (6), other (hears the opposite cell; secret).
+
+## What is hidden in it
+- The frame is a Tonnetz: east a fifth, north-east a major third, south-east a minor third, so every triangle is a
+  triad. The centre is D. Colour is pitch class. Never state this.
+- **The answer.** From stratum 5 the shaft replies to each strike with the same peal turned about the centre, which
+  on this lattice is melodic inversion around D. A centred peal of seven or more rings that equals its own answer is
+  a unison, and gives `other`.
+- **The ending.** The frame is one cell of a larger frame. You have been a bell the whole time.
+
+## The fiction
+A valley, a shaft, a belfry. Two voices annotate each stratum. The *ringers* think the bells keep something settled.
+The *survey* thinks the bells are how it hears. Every line must be equally true under both; if one voice is simply
+right, rewrite it. They agree exactly once, on the last line. Materialist throughout: no gods, no magic words.
+"Vivos voco": real bells were rung both to summon and to ward off, and that ambiguity is the seed of the game.
+
+## Progression
+`data/strata.json`: loudness needed, what it gives, two lines. Run `prove.mjs` after any change and read its table.
+- need/solver: 0.5 to 0.9 is a tight puzzle, below 0.3 a playground. Alternate them. Above 0.9 is a wall.
+- clumsy: median of a player who edits at random 250 times. Early strata should mostly clear; after casting, near 0%
+  is right, because casting badly on purpose should not work.
+- The jump at stratum 5 to 6 is the tipping point. Protect it.
+
+## Open questions
+- Does anyone find merging without help? If not, make simultaneous arrivals look and sound more special.
+- Do players discover the answer, or take it for ambience?
+- After the ending: is a wider frame enough reason to stay?

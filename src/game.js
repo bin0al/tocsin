@@ -1,0 +1,158 @@
+// Game state: the board, the shelf of cast bells, what the shaft has given, undo, saving. No DOM.
+import { inside, key, unkey } from './hex.js';
+import { simulate, respond } from './sim.js';
+import { parseBig } from './num.js';
+
+const hash = (s) => { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { a = (a * 33) ^ s.charCodeAt(i); b = (b * 33) ^ s.charCodeAt(i); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+const canon = (b) => JSON.stringify([b.radius, b.hammer, Object.keys(b.bells).sort().map((k) => [k, b.bells[k].part, b.bells[k].rot])]);
+
+export class Game {
+  constructor(partList, script, saved) {
+    this.base = Object.fromEntries(partList.map((p) => [p.id, p]));
+    this.parts = { ...this.base };
+    this.script = script;
+    this.strata = script.strata.map((s) => ({ ...s, need: parseBig(s.at) }));
+    this.pool = {}; // cast id -> board. Content-addressed, never mutated.
+    this.reached = 0;
+    this.best = 0n;
+    this.secret = false;
+    this.records = {};
+    this.past = []; this.future = [];
+    this.shelf = [];
+    this.board = { radius: script.start.radius, hammer: [0, 0], bells: {} };
+    if (saved) this.restore(saved);
+    this.refresh();
+  }
+
+  // --- what the player currently has
+  refresh() {
+    const have = { ...this.script.start, parts: [...this.script.start.parts] };
+    for (const s of this.strata.slice(0, this.reached)) {
+      const { part, ...rest } = s.gift;
+      if (part) have.parts.push(part);
+      Object.assign(have, rest);
+    }
+    if (this.secret) have.parts.push(this.script.secret.part);
+    this.have = have;
+    while (this.shelf.length < have.slots) this.shelf.push(null);
+    if (this.board.radius < have.radius) this.board = { ...this.board, radius: have.radius };
+    this.view = null;
+  }
+
+  get sim() { return (this.view ??= simulate(this.board, this.parts)); }
+
+  // --- editing. Every edit is one undo step; nothing ever costs anything.
+  commit(board, shelf = this.shelf) {
+    this.past.push([this.board, this.shelf]); this.future = [];
+    if (this.past.length > 500) this.past.shift();
+    this.board = board; this.shelf = shelf; this.view = null;
+  }
+  step(from, to) {
+    if (!from.length) return false;
+    to.push([this.board, this.shelf]);
+    [this.board, this.shelf] = from.pop();
+    this.refresh();
+    return true;
+  }
+  undo() { return this.step(this.past, this.future); }
+  redo() { return this.step(this.future, this.past); }
+
+  at(q, r) { return this.board.bells[key(q, r)]; }
+  place(q, r, part, rot) {
+    if (!inside(q, r, this.board.radius)) return;
+    this.commit({ ...this.board, bells: { ...this.board.bells, [key(q, r)]: { part, rot } } });
+  }
+  turn(q, r, by) {
+    const b = this.at(q, r);
+    if (b) this.place(q, r, b.part, (b.rot + by + 6) % 6);
+  }
+  lift(q, r) {
+    if (!this.at(q, r)) return null;
+    const bells = { ...this.board.bells }, b = bells[key(q, r)];
+    delete bells[key(q, r)];
+    this.commit({ ...this.board, bells });
+    return b;
+  }
+  move(from, to) {
+    const bells = { ...this.board.bells }, a = key(...from), b = key(...to);
+    if (a === b || !bells[a] || !inside(...to, this.board.radius)) return;
+    const [x, y] = [bells[a], bells[b]];
+    bells[b] = x; if (y) bells[a] = y; else delete bells[a];
+    this.commit({ ...this.board, bells });
+  }
+  hammer(q, r) {
+    if (inside(q, r, this.board.radius) && key(q, r) !== key(...this.board.hammer)) this.commit({ ...this.board, hammer: [q, r] });
+  }
+  clear() { if (Object.keys(this.board.bells).length) this.commit({ ...this.board, bells: {} }); }
+
+  // --- casting
+  nestOf(board) { return 1 + Math.max(0, ...Object.values(board.bells).map((b) => (this.pool[b.part] ? this.nestOf(this.pool[b.part]) : 0))); }
+  metalOf(board) { return Object.values(board.bells).reduce((n, b) => n + (this.pool[b.part] ? this.metalOf(this.pool[b.part]) : 1), 0); }
+
+  define(board) {
+    const id = '#' + hash(canon(board));
+    if (!this.pool[id]) {
+      this.pool[id] = board;
+      const response = respond(board, this.parts);
+      this.parts[id] = { id, cast: true, response, board, mouths: [...new Set(response.exits.map((e) => e.dir))] };
+    }
+    return id;
+  }
+  canCast() { return this.sim.total > 0n && this.nestOf(this.board) <= this.have.nest; }
+  cast(slot) {
+    if (this.shelf[slot] || slot >= this.have.slots || !this.canCast()) return null;
+    const id = this.define(this.board), shelf = [...this.shelf];
+    shelf[slot] = id;
+    this.commit({ ...this.board, bells: {} }, shelf);
+    return id;
+  }
+  // Open a shelved bell back out onto the frame. The slot empties.
+  unfold(slot) {
+    const id = this.shelf[slot];
+    if (!id) return false;
+    const shelf = [...this.shelf];
+    shelf[slot] = null;
+    this.commit({ ...this.pool[id], radius: this.board.radius }, shelf);
+    return true;
+  }
+
+  // --- striking
+  strike() {
+    const sim = this.sim;
+    const metal = this.metalOf(this.board), before = this.reached;
+    while (this.reached < this.strata.length && sim.total >= this.strata[this.reached].need) this.reached++;
+    if (sim.total > this.best) this.best = sim.total;
+    this.strata.forEach((s, i) => {
+      if (sim.total < s.need) return;
+      const r = (this.records[i] ??= { metal, ticks: sim.ticks });
+      r.metal = Math.min(r.metal, metal); r.ticks = Math.min(r.ticks, sim.ticks);
+    });
+    const unison = !this.secret && before >= this.script.answerFrom && this.isUnison(sim);
+    if (unison) this.secret = true;
+    return { sim, before, after: this.reached, unison };
+  }
+  // The answer is your strike turned about the centre. Unison: there is no difference.
+  isUnison(sim) {
+    const live = sim.rings.filter((r) => !r.dead);
+    if (live.length < 7) return false;
+    const set = new Set(live.map((r) => r.cell + '@' + r.tick + '@' + r.loud));
+    return live.every((r) => { const [a, b] = unkey(r.cell); return set.has(key(-a || 0, -b || 0) + '@' + r.tick + '@' + r.loud); });
+  }
+
+  // --- saving
+  dump() {
+    const pool = {}, keep = (b) => { for (const { part } of Object.values(b.bells)) if (this.pool[part] && !pool[part]) { keep(this.pool[part]); pool[part] = this.pool[part]; } };
+    keep(this.board);
+    for (const id of this.shelf) if (id && !pool[id]) { keep(this.pool[id]); pool[id] = this.pool[id]; }
+    return { v: 1, board: this.board, shelf: this.shelf, pool, reached: this.reached, best: this.best.toString(), secret: this.secret, records: this.records };
+  }
+  restore(d) {
+    if (d.v !== 1) return;
+    const remap = {}; // pool is stored children-first, so each board's parts already exist
+    const fix = (b) => ({ ...b, bells: Object.fromEntries(Object.entries(b.bells).map(([k, x]) => [k, { ...x, part: remap[x.part] || x.part }])) });
+    for (const [id, b] of Object.entries(d.pool)) remap[id] = this.define(fix(b));
+    this.board = fix(d.board);
+    this.shelf = d.shelf.map((id) => id && remap[id]);
+    this.reached = d.reached; this.best = BigInt(d.best); this.secret = d.secret; this.records = d.records;
+  }
+}

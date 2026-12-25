@@ -1,0 +1,1 @@
+{ "version": "0.0.1", "configurations": [ { "name": "tocsin", "runtimeExecutable": "node", "runtimeArgs": ["tools/serve.mjs", "8420"], "port": 8420 } ] }

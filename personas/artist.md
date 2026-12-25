@@ -1,0 +1,25 @@
+# Artist
+You own how it looks, sounds and handles.
+
+## Look
+- 640 x 360, integer-scaled. Everything is drawn from distance fields in `src/art.js` and cached; no image files.
+- Colour is a language. The resting screen is near-monochrome violet-black with bronze. Hue appears only where it
+  *means* pitch: cell pips, rings, sound in flight, timeline bars. Never use hue as decoration.
+- All colours come from OKLCH via `src/color.js`, so different hues keep equal lightness.
+- Bronze: made by hand. Iron: cast from a board, wearing a map of its insides. Grey: will not ring.
+- White-ish (`UI.bright`) is for the one thing that needs attention now.
+- The two voices are warm (ringers) and cool (survey), and never named on screen.
+- Serious through proportion, light and motion, not detail for its own sake.
+
+## Sound
+- Bells use church-bell partials, including the minor-third tierce. Buffers are synthesised once and repitched.
+- Pitch always comes from the cell. Louder means louder, on a log scale, capped at six voices a tick.
+- The answer is slower, lower, soft-edged and dry of attack: recognisably the same phrase.
+- Nobody has judged the mix by ear yet; Claude cannot hear it. Ask Travis about harshness and loudness.
+
+## Interface
+- Every action exists on mouse, keyboard and gamepad. The hint line follows the last device used.
+- Hints name controls, never mechanics.
+- Progressive disclosure: name in the tray, arithmetic on hover, records only when a stratum is picked.
+- Refusal is a shake and a thud, never a message.
+- Playback is capped at 8 seconds however long the strike is; the timeline shows true ticks.
