@@ -5,7 +5,7 @@
 import { Worker, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { readFileSync } from 'node:fs';
-import { cells, key } from '../src/hex.js';
+import { cells, holds, key } from '../src/hex.js';
 import { simulate, respond, LOG } from '../src/sim.js';
 
 export const SCORES = {
@@ -19,8 +19,8 @@ const random = (seed) => {
 };
 const hung = (b, parts) => { let n = 0; for (const k in b.bells) if (parts[b.bells[k].part].response) n++; return n; };
 
-export function anneal({ radius, parts, ids, hang = 0, seed, score, ms }) {
-  const spots = cells(radius), rnd = random(seed), pick = (a) => a[Math.floor(rnd() * a.length)];
+export function anneal({ radius, gone = [], parts, ids, hang = 0, seed, score, ms }) {
+  const spots = cells(radius, gone), rnd = random(seed), pick = (a) => a[Math.floor(rnd() * a.length)];
   const casts = ids.filter((i) => parts[i].response), plain = ids.filter((i) => !parts[i].response);
   const choose = () => pick(casts.length && rnd() < 0.3 ? casts : plain);
   const val = (b) => (hung(b, parts) > hang ? -1e9 : Math.max(-5, score(simulate(b, parts, { math: LOG, record: false }))));
@@ -52,9 +52,9 @@ export function anneal({ radius, parts, ids, hang = 0, seed, score, ms }) {
 }
 
 // A player who edits at random and keeps anything that is no worse.
-export function fumble({ radius, parts, ids, hang = 0, seed, score, steps }) {
-  const spots = cells(radius), rnd = random(seed), pick = (a) => a[Math.floor(rnd() * a.length)];
-  let board = { radius, hammer: [0, 0], bells: {} }, value = -Infinity;
+export function fumble({ radius, gone = [], parts, ids, hang = 0, seed, score, steps }) {
+  const spots = cells(radius, gone), rnd = random(seed), pick = (a) => a[Math.floor(rnd() * a.length)];
+  let board = { radius, hammer: holds(0, 0, { radius, gone }) ? [0, 0] : spots[0], bells: {} }, value = -Infinity;
   for (let i = 0; i < steps; i++) {
     const k = key(...pick(spots)), old = board.bells[k], x = rnd();
     const bells = { ...board.bells, [k]: old && x < 0.5 ? { ...old, rot: Math.floor(rnd() * 6) } : { part: pick(ids), rot: Math.floor(rnd() * 6) } };

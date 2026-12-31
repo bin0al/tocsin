@@ -1,5 +1,5 @@
 // Game state: the board, the shelf of cast bells, what the shaft has given, undo, saving. No DOM.
-import { inside, key, unkey } from './hex.js';
+import { cells, dist, holds, key, unkey } from './hex.js';
 import { simulate, respond } from './sim.js';
 import { parseBig } from './num.js';
 
@@ -9,9 +9,10 @@ const canon = (b) => JSON.stringify([b.radius, b.hammer, Object.keys(b.bells).so
 // Saves from before cast bells changed (v1) come back to the stratum that first gives one.
 const RECAST = 5;
 
-// Saves since the twin's second ring found a mouth of its own. The format is still v2, and older saves load as they are:
-// casts are worked out afresh from their boards, so they simply sound by the new rule.
-export const RULES = 2;
+// 2: the twin's second ring found a mouth of its own. 3: the frame changes shape twice on the way down.
+// The format is still v2, and older saves load as they are: casts are worked out afresh from their boards, and a board that
+// the frame no longer holds is put on the shelf.
+export const RULES = 3;
 
 export class Game {
   constructor(partList, script, saved) {
@@ -42,16 +43,40 @@ export class Game {
     if (this.secret) have.parts.push(this.script.secret.part);
     this.have = have;
     while (this.shelf.length < have.slots) this.shelf.push(null);
-    if (this.board.radius < have.radius) this.board = { ...this.board, radius: have.radius };
+    // An old save can hold one bell more than the shelf keeps (see reframe). Its place goes when it does.
+    while (this.shelf.length > have.slots && !this.shelf.at(-1)) this.shelf = this.shelf.slice(0, -1);
+    if (this.board.radius < have.radius || !this.fits(this.board)) this.reframe();
     this.view = null;
+  }
+
+  fits(board) { return holds(...board.hammer, this.have) && Object.keys(board.bells).every((k) => holds(...unkey(k), this.have)); }
+  // The part of a board this frame has cells for.
+  trim(board) {
+    const [q, r] = board.hammer, near = ([a, b]) => dist(a - q, b - r);
+    return {
+      radius: this.have.radius, bells: Object.fromEntries(Object.entries(board.bells).filter(([k]) => holds(...unkey(k), this.have))),
+      hammer: cells(this.have.radius, this.have.gone).reduce((a, c) => (near(c) < near(a) ? c : a)),
+    };
+  }
+  // The frame has changed. If bells no longer fit, the board that was struck on the old one becomes a bell on the shelf, where
+  // the same stratum made a place for it. Undo cannot go back past that: the old frame is not there to go back to.
+  reframe() {
+    const old = this.struck ?? this.board, next = this.trim(this.board);
+    if (Object.keys(next.bells).length < Object.keys(this.board.bells).length) {
+      next.bells = {}; this.past = []; this.future = [];
+      const free = this.shelf.indexOf(null), slot = free < 0 ? this.shelf.length : free;
+      this.shelf = [...this.shelf]; this.shelf[slot] = this.define(old);
+      this.moved = { board: old, slot };
+    } else if (this.have.gone.length && !this.past.every(([b]) => this.fits(b))) { this.past = []; this.future = []; }
+    this.board = next;
   }
 
   // What a stratum changed about the frame itself, as { limit: [before, after] }. Bells are not limits.
   limits(i) {
     const had = { ...this.script.start };
     for (const s of this.strata.slice(0, i)) Object.assign(had, s.gift);
-    const { part, ...rest } = this.strata[i].gift;
-    return Object.fromEntries(Object.entries(rest).map(([k, now]) => [k, [had[k], now]]));
+    const { part, radius, gone = had.gone, ...rest } = this.strata[i].gift, shape = radius && { frame: [{ radius: had.radius, gone: had.gone }, { radius, gone }] };
+    return { ...shape, ...Object.fromEntries(Object.entries(rest).map(([k, now]) => [k, [had[k], now]])) };
   }
 
   get sim() { return (this.view ??= simulate(this.board, this.parts)); }
@@ -77,7 +102,7 @@ export class Game {
   hung(board = this.board) { return Object.values(board.bells).filter((b) => this.pool[b.part]).length; }
   canHang(q, r, part) { return !this.pool[part] || this.hung() - (this.pool[this.at(q, r)?.part] ? 1 : 0) < this.have.hang; }
   place(q, r, part, rot) {
-    if (!inside(q, r, this.board.radius) || !this.canHang(q, r, part)) return false;
+    if (!holds(q, r, this.have) || !this.canHang(q, r, part)) return false;
     this.commit({ ...this.board, bells: { ...this.board.bells, [key(q, r)]: { part, rot } } });
     return true;
   }
@@ -94,13 +119,13 @@ export class Game {
   }
   move(from, to) {
     const bells = { ...this.board.bells }, a = key(...from), b = key(...to);
-    if (a === b || !bells[a] || !inside(...to, this.board.radius)) return;
+    if (a === b || !bells[a] || !holds(...to, this.have)) return;
     const [x, y] = [bells[a], bells[b]];
     bells[b] = x; if (y) bells[a] = y; else delete bells[a];
     this.commit({ ...this.board, bells });
   }
   hammer(q, r) {
-    if (inside(q, r, this.board.radius) && key(q, r) !== key(...this.board.hammer)) this.commit({ ...this.board, hammer: [q, r] });
+    if (holds(q, r, this.have) && key(q, r) !== key(...this.board.hammer)) this.commit({ ...this.board, hammer: [q, r] });
   }
   clear() { if (Object.keys(this.board.bells).length) this.commit({ ...this.board, bells: {} }); }
 
@@ -127,13 +152,15 @@ export class Game {
   }
   // Open a shelved bell back out onto the frame. A board already there is cast into the slot in its place, so neither is
   // lost. Only a board that cannot be cast is 'replaced', and undo brings that back.
+  // One made on a frame of another shape opens with the bells that still have a cell; `unfit` counts the rest.
   unfold(slot) {
     const id = this.shelf[slot];
     if (!id) return false;
-    const next = { ...this.pool[id], radius: this.board.radius }, shelf = [...this.shelf];
+    const next = this.trim(this.pool[id]), shelf = [...this.shelf];
     const busy = Object.keys(this.board.bells).length > 0 && canon(this.board) !== canon(next), swap = busy && this.canCast();
+    this.unfit = Object.keys(this.pool[id].bells).length - Object.keys(next.bells).length;
     shelf[slot] = swap ? this.define(this.board) : null;
-    this.commit(next, shelf);
+    this.commit(next, shelf); this.refresh();
     return swap ? 'swapped' : busy ? 'replaced' : 'opened';
   }
 
@@ -141,6 +168,7 @@ export class Game {
   strike() {
     const sim = this.sim;
     const metal = this.metalOf(this.board), before = this.reached;
+    this.struck = this.board;
     while (this.reached < this.strata.length && sim.total >= this.strata[this.reached].need) this.reached++;
     if (sim.total > this.best) this.best = sim.total;
     this.strata.forEach((s, i) => {

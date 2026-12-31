@@ -4,13 +4,14 @@ import { readFileSync } from 'node:fs';
 import { simulate, respond, LOG } from '../src/sim.js';
 import { Game } from '../src/game.js';
 import { parseBig, show, log10 } from '../src/num.js';
-import { DIRS, cells, key, pitchOf } from '../src/hex.js';
+import { DIRS, cells, holds, key, unkey, pitchOf } from '../src/hex.js';
 
 const list = JSON.parse(readFileSync(new URL('../data/parts.json', import.meta.url)));
 const script = JSON.parse(readFileSync(new URL('../data/strata.json', import.meta.url)));
 const parts = Object.fromEntries(list.map((p) => [p.id, p]));
 const b = (part, rot = 0) => ({ part, rot });
 const board = (radius, hammer, bells) => ({ radius, hammer, bells });
+const size = (x) => (x.radius ? cells(x.radius, x.gone).length : x);
 const diamond = board(1, [-1, 0], { '-1,0': b('fork'), '0,0': b('reed', 1), '0,-1': b('reed', 0), '1,-1': b('reed') });
 
 test('one bell rings once at loudness 1 and its sound leaves the frame', () => {
@@ -158,7 +159,7 @@ test('a save from before the twin changed keeps everything, and says which rules
   const g = new Game(list, script); g.reached = 6; g.refresh();
   g.commit(board(2, [0, 0], { '0,0': b('twin'), '1,0': b('reed', 3) })); g.cast(0); g.best = 12345n;
   const old = JSON.parse(JSON.stringify(g.dump()));
-  assert.equal(old.rules, 2);
+  assert.equal(old.rules, 3);
   delete old.rules;
   const h = new Game(list, script, old);
   assert.deepEqual([h.reached, h.best, Object.keys(h.pool).length, h.shelf[0]], [6, 12345n, 1, g.shelf[0]]);
@@ -219,9 +220,9 @@ test('every stratum either gives a bell or states a limit it raised', () => {
   g.strata.forEach((s, i) => {
     const l = g.limits(i);
     assert.ok(s.gift.part || Object.keys(l).length);
-    for (const [was, now] of Object.values(l)) assert.ok(now > was);
+    for (const [was, now] of Object.values(l)) assert.ok(size(now) > size(was));
   });
-  assert.deepEqual(g.limits(8), { nest: [1, 2] });
+  assert.deepEqual(g.limits(10), { slots: [3, 4], hang: [2, 3] });
   assert.deepEqual(g.limits(7), {});
 });
 
@@ -281,5 +282,67 @@ test('needs only ever rise, and every limit raised is higher than the last', () 
   const needs = script.strata.map((s) => parseBig(s.at));
   needs.forEach((n, i) => assert.ok(!i || n > needs[i - 1]));
   const g = new Game(list, script);
-  script.strata.forEach((_, i) => { for (const [was, now] of Object.values(g.limits(i))) assert.ok(now > was, `stratum ${i + 1}`); });
+  script.strata.forEach((_, i) => { for (const [was, now] of Object.values(g.limits(i))) assert.ok(size(now) > size(was), `stratum ${i + 1}`); });
+});
+
+test('when the frame changes shape, the board that no longer fits becomes a bell on the shelf', () => {
+  for (const [i, s] of script.strata.entries()) {
+    if (!s.gift.gone?.length) continue;
+    const g = new Game(list, script); g.reached = i; g.refresh();
+    const was = g.have, fill = cells(was.radius, was.gone), reed = Object.fromEntries(fill.map(([q, r]) => [key(q, r), b('reed')]));
+    g.commit({ radius: was.radius, hammer: fill[0], bells: reed }, g.shelf.map(() => g.define({ ...diamond, radius: 2 })));
+    const struck = g.board, total = g.sim.total;
+    g.reached = i + 1; g.refresh();
+    assert.equal(g.shelf.length, g.have.slots, 'a new place was made for it');
+    assert.equal(g.parts[g.shelf.at(-1)].response.total, total);
+    assert.deepEqual(g.pool[g.shelf.at(-1)], struck);
+    assert.deepEqual([g.board.bells, g.undo()], [{}, false], 'and there is no undoing back onto the old frame');
+    assert.ok(holds(...g.board.hammer, g.have));
+    assert.ok(g.canCast() === false && g.nestOf(struck) <= g.have.nest);
+    // Nothing hangs where the frame has no cell, and an old board opens with whatever still fits.
+    const gap = cells(g.have.radius).find((c) => !holds(...c, g.have));
+    assert.equal(g.place(...gap, 'reed', 0), false);
+    g.hammer(...gap); assert.ok(holds(...g.board.hammer, g.have));
+    assert.equal(g.unfold(g.have.slots - 1), 'opened');
+    const left = Object.keys(g.board.bells);
+    assert.ok(left.length < fill.length && left.every((k) => holds(...unkey(k), g.have)) && holds(...g.board.hammer, g.have));
+    assert.equal(g.unfit, fill.length - left.length);
+    g.undo(); assert.deepEqual(g.pool[g.shelf.at(-1)], struck, 'undo puts it back');
+  }
+});
+
+test('a layout does not fit the next frame, and every frame is bigger than the last and looks the same from both sides', () => {
+  const frames = [script.start, ...script.strata.map((s) => s.gift).filter((x) => x.radius)].map((x) => cells(x.radius, x.gone).map((c) => key(...c)));
+  frames.forEach((f, i) => {
+    assert.ok(!i || f.length > frames[i - 1].length);
+    assert.ok(f.every((k) => { const [q, r] = unkey(k); return f.includes(key(-q || 0, -r || 0)); }), 'the answer needs somewhere to ring');
+  });
+  assert.equal(script.strata.filter((s) => s.gift.gone?.length).length, 2);
+});
+
+test('an old save with a full shelf still keeps the board its frame no longer holds', () => {
+  const full = Object.fromEntries(cells(2).map(([q, r]) => [key(q, r), b('reed')]));
+  for (const reached of [9, 10, 11, 12, 13]) {
+    const g = new Game(list, script); g.reached = reached; g.refresh();
+    const id = g.define({ ...diamond, radius: 2 }), old = { ...g.dump(), rules: 2, pool: { [id]: g.pool[id] }, board: board(2, [0, 0], full), shelf: Array(g.have.slots).fill(id) };
+    const h = new Game(list, script, JSON.parse(JSON.stringify(old)));
+    assert.equal(h.shelf.length, h.have.slots + 1);
+    assert.deepEqual(h.pool[h.shelf.at(-1)].bells, full);
+    const again = new Game(list, script, JSON.parse(JSON.stringify(h.dump())));
+    assert.deepEqual(again.shelf, h.shelf, 'and it is still there next time');
+    h.unfold(h.have.slots);
+    assert.equal(h.shelf.length, h.have.slots, 'its place goes when it does');
+    h.undo(); assert.equal(h.shelf.length, h.have.slots + 1);
+  }
+});
+
+test('pointing at a line in the shaft, or a little to either side, reads that line', async () => {
+  const { Shaft, X, W, TOP, BAND } = await import('../src/shaft.js');
+  const at = (y, x = X + W / 2) => Shaft.prototype.stratumAt.call({ game: { strata: script.strata } }, x, y);
+  script.strata.forEach((_, i) => { const line = TOP + (i + 1) * BAND; for (const off of [-10, -1, 0, 1, 10]) assert.equal(at(line + off), i); });
+  assert.deepEqual([at(TOP + 1), at(TOP - 1), at(TOP + BAND, X - 1)], [0, -1, -1]);
+});
+
+test('a long exponent is written as one number', () => {
+  for (const n of [parseBig('7e1166'), parseBig('123e998')]) assert.ok(!/ /.test(show(n)));
 });

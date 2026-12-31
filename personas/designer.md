@@ -50,8 +50,12 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
 - clumsy: median of a player who edits at random 250 times. Early strata should mostly clear; after casting, near 0%
   is right, because casting badly on purpose should not work.
 - The jump at stratum 5 to 6 is the tipping point. Protect it.
-- repeat: `tools/repeat.mjs` puts one good layout's cast back into that layout. Each late need should sit above what that
-  reaches with the nesting allowed there, and below the median of `worth.mjs --sec 0.45`, a rough stand-in for a patient person.
+- repeat: `tools/repeat.mjs` walks a stubborn player (one layout, newest cast put in, three perfect edits a find) and a patient one
+  (a new layout each time) down from stratum 8. Every late need sits above the first and below the second.
+- **The frame changes shape twice**, at 9 and 12: 19 cells, then 25 (core and rim, no second ring), then 30 (hollow), and whole
+  at 14 with 37. Each lacks cells the last layout leaned on. The struck board becomes a shelved bell in a place the same stratum adds,
+  and the same stratum allows the layer it needs, so that always works. Keep those three gifts together. Frames stay symmetrical
+  about the centre, for the answer. No rule of sound changed: sound crosses a gap as it does any empty cell.
 - Raising a need never takes anything back: `reached` is saved, and a test holds every late depth to what it gave before.
 
 ## Open questions
@@ -60,13 +64,12 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
   cast bell's early sound from its late one. Boards with it beat boards without it 72 to 75% of the time after strata 7, 8
   and 9 (24 runs each; the old rule: 43, 63 and 48%). It is not a quick repair: on the testers' failed boards other one or two
   bell edits did as well or better. Unknown: whether a person finds the job.
-- The last third fell to one layout repeated (playtests 2, 8 and 9). Strata 10 to 14 now need 1e70, 1e120, 1e180, 1e750 and
-  1e1100 (were 1e60, 1e100, 1e150, 1e400, 1e800), and the third hung cast comes at 11, before deeper nesting, so there is a new
-  arrangement to find while depth is still short. Repeating (20 runs, after stratum 8): median 1e144 with one more level,
-  which stops short of 12; 1e723 with two, which just misses 13. The best quarter still pass both. Quick solver (0.45 s, 26
-  runs): median 1e134, 1e142, 1e172, 1e977, 1e1171, so 12 is the tightest and the first to ease if people stall.
-  **It was not enough** (playtest 10): both testers still carried one layout from find 9 to 14. Thresholds are the wrong tool. Next: a
-  late find that changes what a layout must do, so the old one does not fit. Judge it by how many bells carry over.
+- The last third fell to one layout repeated (playtests 2, 8, 9 and 10), and raising the needs did not help. On an unchanged frame
+  an old layout with a fresh cast in it (1e187) beat a fresh layout from a short search (1e149): the game paid for not thinking. With
+  the frame changes (40 walks) the stubborn player clears 10 to 14 in 18, 13, 8, 5 and 0% of walks, the patient one in 88, 95, 78, 98
+  and about 75%. Within one frame a layout may still be reused: that is the reward for finding it. Two blind testers
+  carried 2 to 4 of 16 to 23 bells onto each new frame (playtest 11; 12 or more before). Unknown: whether a person enjoys starting
+  again, or feels something was taken.
 - Do players discover the answer, or take it for ambience?
 - After the ending he asked for more at once (playtest 2). The wider frame has to become a place.
 - The power has been found (playtest 5), but he was pointed at the hover arithmetic just before he said so.

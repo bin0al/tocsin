@@ -6,11 +6,14 @@ export const unkey = (k) => k.split(',').map(Number);
 export const dist = (q, r) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
 export const inside = (q, r, radius) => dist(q, r) <= radius;
 
-export function cells(radius) {
+// A frame can lack whole rings of cells. `gone` lists them by distance from the centre. Sound crosses the gap like any empty cell.
+export const holds = (q, r, { radius, gone = [] }) => inside(q, r, radius) && !gone.includes(dist(q, r));
+
+export function cells(radius, gone = []) {
   const out = [];
   for (let r = -radius; r <= radius; r++) {
     for (let q = -radius; q <= radius; q++) {
-      if (inside(q, r, radius)) out.push([q, r]);
+      if (holds(q, r, { radius, gone })) out.push([q, r]);
     }
   }
   return out;

@@ -25,6 +25,7 @@ for (const proof of proofs) {
     const g = stage(proof), allowed = new Set(g.have.parts), direct = new Set();
     const check = (b) => { for (const x of Object.values(b.bells)) { if (g.pool[x.part]) check(g.pool[x.part]); else assert.ok(allowed.has(x.part), x.part + ' is not unlocked yet'); } assert.ok(b.radius <= g.have.radius); assert.ok(g.hung(b) <= g.have.hang, 'too many cast bells on one frame'); };
     check(g.board);
+    assert.ok(g.fits(g.board), 'a bell hangs where the frame has no cell');
     for (const x of Object.values(g.board.bells)) if (g.pool[x.part]) direct.add(x.part);
     assert.ok(direct.size <= g.have.slots);
     assert.ok(g.nestOf(g.board) - 1 <= g.have.nest);

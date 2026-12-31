@@ -2,6 +2,32 @@
 Newest first. His words, then our reading of them, kept separate. Entries marked *agent* are the `blind-playtester`, not a
 person: evidence about what is clear on screen, never about fun, feel, sound or difficulty.
 
+## 11. Frames that change shape, *agents*, blind
+**Date, build:** 2026-12-31, the redesign at find 9 and 12 (uncommitted, on top of bd3c367), same save and briefing as before, from a
+session that had not heard the question
+**Reached:** both the ending. f: 4.78e1983, 12 strikes. g: 9.47e1325, 9 strikes
+**They said:**
+- Neither called a new frame a loss. Both used the board that was put on the shelf at once. g on the bells an old board lost when
+  opened on a new frame: "The message said so plainly and offered undo, so this was a surprise but not a problem."
+- Both first believed that only a kin can call a kin, and lost part of a big board when a slow bell called two.
+- Early faint sounds from a cast bell still cost g a board. It had seen the marks and ticks, and understood them only afterwards.
+- g could not get the shaft to say what the next find needs. f found that pointing at the line failed and a hair higher worked.
+- New bells did not face the way the pictures in the list did (both; d in playtest 10 too).
+- f read "7.56e1 166" as two numbers, and the ending hid what the last strike scored.
+- "After the first big jump, the lines went by quickly" (f). Finds that come together still hide each other's messages.
+- Neither knew whether the ending is the end.
+
+**Checked:** scores match. Bells carried onto a new frame, at best over every turn and shift: f 4 of 18 and 2 of 23, g 3 of 16 and
+2 of 17. In playtest 10: 12 of 14 at 9, then 13 to 15 of 14 or 15.
+**We think:**
+- The redesign works: three different designs, where there was one. Testers cannot say whether it is a pleasure.
+- Six finds now fall to three or four boards. f broke 10, 11 and 12 with one strike, so the third hung cast and crown had no
+  board of their own. Raising the needs would stop patient people first. If a person says it goes by too fast, spread the gifts.
+
+**So we did:** pointing at the shaft reads the nearest line, and anywhere below reads the next find. Every bell in the list shows the
+way it will face. Exponents have no gap. The last score stands for a moment before the ending.
+**Watch for:** ask Travis whether a new frame felt like a gift or a loss.
+
 ## 10. The retuned late strata, *agents*, blind
 **Date, build:** 2026-12-31, the late strata retune (uncommitted at the time, on top of 84ef655), save and briefing as in
 playtests 8 and 9, from a session that had not heard the question
@@ -25,7 +51,8 @@ the only real edit was a third cast bell in one cell. Neither report mentions th
   third needs something that makes the old layout not fit, so the player has to think again.
 - The marks at the mouths work: one of two used them to diagnose the early weak sound, which nobody had managed from the screen.
 
-**So we did:** kept the new needs, which are reachable and do no harm. Left the find messages: each is held for its reading time, which
+**So we did:** kept those needs at first, then made the frame change shape at 9 and 12 and set the needs again (designer hat,
+progression). Left the find messages: each is held for its reading time, which
 a frozen clock skips past.
 **Watch for:** the next change to the late strata must be judged by "kept N of M bells" between finds, not by strikes or loudness.
 

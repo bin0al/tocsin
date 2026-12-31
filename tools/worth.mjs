@@ -11,7 +11,7 @@ import { parseBig, log10 } from '../src/num.js';
 
 function play({ stage, without, seed, ms }) {
   const have = haveAt(stage), parts = loadParts(), ids = have.parts.filter((p) => !without.includes(p)), pool = {};
-  const search = (use, score, n) => anneal({ radius: have.radius, parts, ids: use, hang: have.hang, seed: seed * 101 + n, score, ms });
+  const search = (use, score, n) => anneal({ radius: have.radius, gone: have.gone, parts, ids: use, hang: have.hang, seed: seed * 101 + n, score, ms });
   const cast = () => Object.keys(pool).slice(-2);
   for (let n = 1; n <= have.nest; n++) {
     const id = '#' + n, { board } = search([...ids, ...cast()], SCORES.cast, n);

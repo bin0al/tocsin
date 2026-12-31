@@ -1,6 +1,6 @@
 import { Game, RULES } from './game.js';
 import { simulate } from './sim.js';
-import { DIRS, cells, dist, inside, key, unkey, pitchOf, pitchClass } from './hex.js';
+import { DIRS, cells, dist, key, unkey, pitchOf, pitchClass, holds } from './hex.js';
 import { UI, css, hueOf } from './color.js';
 import { bell, drawBeads, cellSprite, glowSprite, hammerSprite, hexPath, layers, px, hot, UNIT, CW, CH } from './art.js';
 import { text, width, wrap } from './font.js';
@@ -27,13 +27,13 @@ addEventListener('resize', fit); coarse.addEventListener('change', fit); fit();
 const load = (f) => fetch(new URL('../data/' + f, import.meta.url)).then((r) => r.json());
 const [partList, script] = await Promise.all([load('parts.json'), load('strata.json')]);
 let saved = null;
-if (!new URLSearchParams(location.search).has('fresh')) try { saved = JSON.parse(localStorage.getItem(SAVE)); if (saved && saved.rules !== RULES) localStorage.setItem(SAVE + '.v' + saved.v, JSON.stringify(saved)); } catch { /* unreadable save: start again */ }
+if (!new URLSearchParams(location.search).has('fresh')) try { saved = JSON.parse(localStorage.getItem(SAVE)); if (saved && saved.rules !== RULES) localStorage.setItem(SAVE + '.v' + saved.v + (saved.rules ? 'r' + saved.rules : ''), JSON.stringify(saved)); } catch { /* unreadable save: start again */ }
 const game = new Game(partList, script, saved);
 const shaft = new Shaft(game);
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(game.dump())); } catch { /* storage unavailable */ } };
 
 const ui = {
-  time: 0, device: coarse.matches ? 'touch' : 'mouse', cur: [0, 0], mouse: [0, 0], sel: 0, rot: 0, drag: null, scrub: null, scrubbing: false,
+  time: 0, device: coarse.matches ? 'touch' : 'mouse', cur: [...game.board.hammer], mouse: [0, 0], sel: 0, rot: 0, drag: null, scrub: null, scrubbing: false,
   play: null, reply: null, fold: null, outro: null, shake: [-1, 0], picked: -1, lore: null, muted: false,
   reached: game.reached, best: Math.max(shaft.depth(log10(game.best)), game.reached * BAND), next: false, // what was won stays lit, whatever it asks for now
   fall: null, shown: null, idle: 0,
@@ -41,7 +41,7 @@ const ui = {
 };
 
 // --- what can be held
-const items = () => [...game.have.parts.map((id) => ({ id })), ...Array.from({ length: game.have.slots }, (_, slot) => ({ slot, id: game.shelf[slot] }))];
+const items = () => [...game.have.parts.map((id) => ({ id })), ...Array.from({ length: game.shelf.length }, (_, slot) => ({ slot, id: game.shelf[slot] }))];
 const hand = () => items()[ui.sel] ?? items()[0];
 const itemAt = (i) => {
   const n = game.have.parts.length;
@@ -54,7 +54,7 @@ const cellAt = (x, y) => {
   let best = null, bd = 21;
   for (const [a, b] of [[q, r], ...DIRS.map(([i, j]) => [q + i, r + j])]) {
     const [cx, cy] = px(a, b), d = Math.hypot(x - BX - cx, y - BY - cy);
-    if (d < bd && inside(a, b, game.board.radius)) { bd = d; best = [a, b]; }
+    if (d < bd && holds(a, b, game.have)) { bd = d; best = [a, b]; }
   }
   return best;
 };
@@ -133,10 +133,19 @@ function settle() {
   if (p.unison) said.push('secret');
   if (p.after > p.before || p.unison) ui.lore = { i: said[0], t: ui.time, next: said.slice(1) };
   game.refresh(); save();
-  if (p.before < game.strata.length && p.after === game.strata.length) ui.outro = { t: 0 };
+  if (game.moved) { ui.fold = { ...game.moved, t: 0 }; game.moved = null; ui.drag = null; ui.sel = Math.min(ui.sel, items().length - 1); }
+  onFrame();
+  if (p.before < game.strata.length && p.after === game.strata.length) ui.outro = { t: -2.5 }; // first, a moment to see what the strike came to
 }
 
-const touch = () => { ui.idle = 0; ui.say[1] = ui.peek[1] = 0; ui.shown = null; ui.fall = null; ui.scrub = null; if (ui.play) settle(); ui.shown = null; ui.reply = null; save(); };
+// The cursor stays on a cell the frame still has.
+const onFrame = () => { if (!holds(...ui.cur, game.have)) ui.cur = [...game.board.hammer]; };
+const touch = () => { ui.idle = 0; ui.say[1] = ui.peek[1] = 0; ui.shown = null; ui.fall = null; ui.scrub = null; if (ui.play) settle(); ui.shown = null; ui.reply = null; save();
+  // The widest frame reaches up under a stratum's lines. Once they have had time to be read, building clears them.
+  if (game.have.radius > 2 && ui.lore && !ui.lore.next.length && ui.time - ui.lore.t > readTime(ui.lore.i)) ui.lore = null;
+};
+// One step that way, or across the gap if the frame has one there.
+const walk = ([dq, dr]) => { for (let [q, r] = ui.cur; dist(q, r) <= game.have.radius;) { q += dq; r += dr; if (holds(q, r, game.have)) { ui.cur = [q, r]; return; } } };
 const ALL = -3; // every slot shakes at once
 const verbs = {
   any(device) { audio.wake(); if (device) ui.device = device; if (ui.outro && ui.outro.t > 2) ui.outro.t = Math.max(ui.outro.t, 11); },
@@ -176,7 +185,9 @@ const verbs = {
     const before = game.board, did = slot !== undefined && game.unfold(slot);
     if (!did) return;
     audio.tick(5); touch();
-    if (did === 'swapped') { ui.fold = { board: before, slot, t: 0 }; say('the frame and the shelf changed places', UNDO[ui.device]); }
+    if (did === 'swapped') ui.fold = { board: before, slot, t: 0 };
+    if (game.unfit) return say(`from a frame of another shape: ${game.unfit} of its bells had no cell`, UNDO[ui.device]);
+    if (did === 'swapped') say('the frame and the shelf changed places', UNDO[ui.device]);
     if (did === 'replaced') say('this took the place of the board on the frame', UNDO[ui.device]);
   },
   clear() { game.clear(); audio.tick(-7); touch(); },
@@ -189,16 +200,15 @@ const verbs = {
     ui.next = to === game.reached; ui.picked = ui.next ? -1 : to;
   },
   nudge(dx, dy) {
-    const [q, r] = ui.cur, R = game.board.radius;
-    if (dx) { if (inside(q + dx, r, R)) ui.cur = [q + dx, r]; return; }
-    const x = px(q, r)[0], row = cells(R).filter(([, b]) => b === r + dy);
+    const [q, r] = ui.cur, { radius: R, gone } = game.have;
+    if (dx) return walk([dx, 0]);
+    const x = px(q, r)[0], row = cells(R, gone).filter(([, b]) => b === r + dy);
     if (row.length) ui.cur = row.reduce((a, c) => (Math.abs(px(...c)[0] - x + 0.1) < Math.abs(px(...a)[0] - x + 0.1) ? c : a));
   },
   steer(x, y) {
     let best = 0;
     UNIT.forEach(([a, b], i) => { if (a * x + b * y > UNIT[best][0] * x + UNIT[best][1] * y) best = i; });
-    const [q, r] = [ui.cur[0] + DIRS[best][0], ui.cur[1] + DIRS[best][1]];
-    if (inside(q, r, game.board.radius)) ui.cur = [q, r];
+    walk(DIRS[best]);
   },
   pointer(kind, x, y, device = 'mouse') {
     const finger = device === 'touch';
@@ -215,7 +225,7 @@ const verbs = {
       ui.over = { cell: c, hammer: onHammer };
       // The words that say to point at the shaft read out its latest line themselves.
       ui.picked = x >= SX && y >= 344 ? ui.reached - 1 : shaft.stratumAt(x, y);
-      ui.next = ui.picked === ui.reached; if (ui.picked >= ui.reached) ui.picked = -1;
+      ui.next = ui.picked >= ui.reached; if (ui.picked >= ui.reached) ui.picked = -1;
     }
     if (kind === 'move') {
       ui.device = device;
@@ -261,8 +271,9 @@ buttons(document.getElementById('touch'), verbs);
 const lines = (i) => (i === 'secret' ? script.secret : game.strata[i]);
 // A new bell is left for the player to work out. A new limit is not a puzzle and cannot be tested against the old
 // one, so it is stated, before and after.
+const count = ({ radius, gone }) => cells(radius, gone).length;
 const LIMITS = {
-  radius: (was, now) => `the frame now has ${cells(now).length} cells, up from ${cells(was).length}`,
+  frame: (was, now) => `${now.gone.length ? 'a new frame:' : 'the frame now has'} ${count(now)} cells, up from ${count(was)}`,
   slots: (was, now) => `the shelf now keeps ${now} cast bells, up from ${was}`,
   hang: (was, now) => `the frame now bears ${now} cast bells at once, up from ${was}`,
   nest: (was, now) => `a cast bell can now have cast bells inside it, ${now} layers deep, up from ${was}`,
@@ -271,7 +282,9 @@ const news = (i) => {
   if (i === 'secret') return [];
   const g = game.limits(i);
   if (g.nest?.[0] === 0) return ['a whole frame can now be cast as one bell', 'the frame bears 1 cast bell at once'];
-  return Object.entries(g).map(([k, [was, now]]) => LIMITS[k](was, now));
+  // A new frame cannot take the old board, so the two things that happen to it are said together.
+  const { frame, slots, ...rest } = g, moved = frame?.[1].gone.length && slots, said = Object.entries(moved ? rest : g).map(([k, [was, now]]) => LIMITS[k](was, now));
+  return moved ? [`${LIMITS.frame(...frame)}. what you struck is on the shelf, which now keeps ${slots[1]}`, ...said] : said;
 };
 const readTime = (i) => 3.8 + (lines(i).ringers.length + lines(i).survey.length + news(i).join('').length) / 30;
 function update(dt) {
@@ -345,7 +358,7 @@ function drawFrame() {
   // Once kin is in hand, the cell under the cursor shows which others share its colour.
   const pointed = !ui.play && (ui.device !== 'mouse' || (ui.over?.cell && !ui.over.hammer));
   const like = pointed && game.have.parts.includes('kin') ? pitchClass(...ui.cur) : -1;
-  for (const [q, r] of cells(board.radius)) sprite(cellSprite(pitchClass(q, r), ui.cur[0] === q && ui.cur[1] === r && !ui.play, pitchClass(q, r) === like), ...at(q, r));
+  for (const [q, r] of cells(game.have.radius, game.have.gone)) sprite(cellSprite(pitchClass(q, r), ui.cur[0] === q && ui.cur[1] === r && !ui.play, pitchClass(q, r) === like), ...at(q, r));
 
   const ringAt = new Map();
   for (const r of sim.rings) if (!r.dead) { if (!ringAt.has(r.cell)) ringAt.set(r.cell, []); ringAt.get(r.cell).push(r); }
@@ -379,7 +392,7 @@ function drawFrame() {
     const b = board.bells[k];
     if (game.pool[b.part] && !(ui.drag?.bell && key(...ui.drag.from) === k)) drawBeads(ctx, game.parts[b.part], b.rot, ...at(...unkey(k)), 17, 5, ringAt.has(k) ? UI.bright : UI.dim);
   }
-  if (like >= 0) for (const [q, r] of cells(board.radius)) {
+  if (like >= 0) for (const [q, r] of cells(game.have.radius, game.have.gone)) {
     if (pitchClass(q, r) !== like || (q === ui.cur[0] && r === ui.cur[1])) continue;
     ctx.strokeStyle = hot(like, 0.8); hexPath(ctx, ...at(q, r), 0.92); ctx.stroke();
   }
@@ -436,14 +449,14 @@ function drawTray() {
     const dx = (ui.shake[0] === i || (ui.shake[0] === ALL && it.slot !== undefined)) && ui.shake[1] ? Math.round(Math.sin(ui.time * 60) * 2) : 0;
     if (it.slot === undefined) {
       if (on) { ctx.fillStyle = UI.cellHi; ctx.fillRect(b.x - 4, b.y, b.w, b.h); ctx.fillStyle = UI.bright; ctx.fillRect(b.x - 4, b.y, 1, b.h); }
-      sprite(bell(game.parts[it.id], on ? ui.rot : 0, { size: 0.62, hue: 200 }), b.x + 12, b.y + 10);
+      sprite(bell(game.parts[it.id], ui.rot, { size: 0.62, hue: 200 }), b.x + 12, b.y + 10);
       text(ctx, it.id, b.x + 32, b.y + 7, on ? UI.bright : over ? UI.text : UI.dim);
     } else {
       const cx = b.x + 18 + dx, cy = b.y + 19;
       ctx.strokeStyle = on ? UI.bright : over ? UI.dim : UI.line; hexPath(ctx, cx, cy, 0.86); ctx.stroke();
       if (it.id && !(ui.fold && ui.fold.slot === it.slot)) {
-        sprite(bell(game.parts[it.id], on ? ui.rot : 0, { size: 0.9 }), cx, cy);
-        drawBeads(ctx, game.parts[it.id], on ? ui.rot : 0, cx, cy, 13, 3.6, UI.bright);
+        sprite(bell(game.parts[it.id], ui.rot, { size: 0.9 }), cx, cy);
+        drawBeads(ctx, game.parts[it.id], ui.rot, cx, cy, 13, 3.6, UI.bright);
         // Boards that fill the same cells look alike, so each bell also carries its loudness.
         text(ctx, brief(game.parts[it.id].response.total, 37), cx, cy + 21, on ? UI.bright : over ? UI.text : UI.dim, { align: 0.5 });
       }
@@ -484,7 +497,7 @@ function drawInside(id) {
   const taken = [];
   for (const e of [...exits].sort((a, b) => (a.sum < b.sum ? 1 : a.sum > b.sum ? -1 : a.tick - b.tick))) {
     const s = brief(e.sum, 37), x = xOf(e.tick), w = width(s) / 2 + 4;
-    bar(e.tick, e.sum, UI.bright); drawLeaving(x, e.dir + (hand().id === id ? ui.rot : 0), UI.bright);
+    bar(e.tick, e.sum, UI.bright); drawLeaving(x, e.dir + ui.rot, UI.bright);
     if (taken.every(([l, r]) => x + w < l || x - w > r)) { text(ctx, s, x, 301, UI.text, { align: 0.5 }); taken.push([x - w, x + w]); } // the loudest first
   }
 }
@@ -542,12 +555,14 @@ function drawLore() {
   const pick = ui.picked >= 0 ? ui.picked : ui.lore?.i;
   if (pick === undefined || (ui.play && ui.picked < 0)) return;
   const e = lines(pick);
+  // The widest frame reaches up under these lines, so each one there gets a ground to be read on.
+  const put = (s, y, c) => { if (y > 40) { ctx.globalAlpha = 0.8; ctx.fillStyle = UI.void; ctx.fillRect(123, y - 2, width(s) + 6, 11); ctx.globalAlpha = 1; } text(ctx, s, 126, y, c); };
   let n = ui.picked >= 0 ? 1e9 : Math.floor((ui.time - ui.lore.t - 0.3) * 42), y = 8;
   for (const [s, c] of [[e.ringers, UI.warm], [e.survey, UI.cool]]) {
-    for (const line of wrap(s, 340)) { if (n > 0) text(ctx, line.slice(0, n), 126, y, c); n -= line.length; y += 11; }
+    for (const line of wrap(s, 340)) { if (n > 0) put(line.slice(0, n), y, c); n -= line.length; y += 11; }
     n -= 14; y += 2;
   }
-  for (const line of news(pick)) { if (n > 0) text(ctx, line.slice(0, n), 126, y + 2, UI.bright); n -= line.length; y += 11; }
+  for (const line of news(pick)) { if (n > 0) put(line.slice(0, n), y + 2, UI.bright); n -= line.length; y += 11; }
   const r = game.records[pick];
   if (r && ui.picked >= 0) text(ctx, `your fewest: ${show(BigInt(r.metal))} bells, ${r.ticks} ticks`, SX, 349, UI.text);
 }
@@ -559,7 +574,7 @@ function drawGiven() {
   const part = i === 'secret' ? script.secret.part : game.strata[i].gift.part, g = i === 'secret' ? {} : game.limits(i), parts = game.have.parts;
   ctx.save(); ctx.strokeStyle = UI.bright; ctx.globalAlpha = 0.55 + 0.35 * Math.sin(ui.time * 4);
   if (part) { const b = itemAt(parts.indexOf(part)); ctx.strokeRect(b.x - 3.5, b.y + 0.5, b.w - 1, b.h - 2); }
-  if (g.radius) for (const [q, r] of cells(g.radius[1])) if (dist(q, r) > g.radius[0]) { hexPath(ctx, ...at(q, r), 0.94); ctx.stroke(); }
+  if (g.frame) for (const [q, r] of cells(g.frame[1].radius, g.frame[1].gone)) if (!holds(q, r, g.frame[0]) && holds(q, r, game.have)) { hexPath(ctx, ...at(q, r), 0.94); ctx.stroke(); }
   if (g.slots) for (let s = g.slots[0]; s < g.slots[1]; s++) { const b = itemAt(parts.length + s); hexPath(ctx, b.x + 18, b.y + 19, 0.98); ctx.stroke(); }
   if (g.hang) for (let s = g.hang[0]; s < g.hang[1]; s++) { hexPath(ctx, METER.hang + s * 11, METER.y, 0.36); ctx.stroke(); }
   if (g.nest) { ctx.beginPath(); ctx.arc(METER.nest + 0.5, METER.y + 0.5, g.nest[1] * 2.5 + 2, 0, Math.PI * 2); ctx.stroke(); }
@@ -583,6 +598,7 @@ function drawHints() {
 
 // The view from further up.
 function drawOutro() {
+  if (ui.outro.t < 0) return;
   const u = ui.outro.t, zoom = Math.max(0, Math.min(1, (u - 1.2) / 5)), e = zoom * zoom * (3 - 2 * zoom), k = 1 - e * 0.87, back = Math.max(0, Math.min(1, (u - 11) / 2));
   ctx.fillStyle = UI.void; ctx.globalAlpha = Math.min(1, u / 1.2) * (1 - back); ctx.fillRect(0, 0, VW, VH);
   const R = game.board.radius, pitch = R * 2 + 3;

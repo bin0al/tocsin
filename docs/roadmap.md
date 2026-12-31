@@ -12,7 +12,7 @@ graph TD
   play1 --> curve[Casting rework, late curve, skipped lore]:::done
   curve --> play2[Playtest the second half]:::next
   play2 --> sites
-  valley --> sites[The other six frames: shafts with odd shapes, fixed bells, scarce metal]
+  valley --> sites[The other six frames: shafts with odder shapes, fixed bells, scarce metal]
   inside --> sites
   sites --> library[Peal book: named casts, share codes]
   sites --> join[Frames that hear each other]

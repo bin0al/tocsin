@@ -55,8 +55,9 @@ export class Shaft {
     return this.h;
   }
   stratumAt(x, y) {
-    const i = Math.floor((y - TOP) / BAND);
-    return x >= X && x < X + W && i >= 0 && i < this.game.strata.length ? i : -1;
+    // Whichever line is nearest, so that pointing at a line or its picture never reads the one below.
+    const i = Math.max(0, Math.round((y - TOP) / BAND) - 1);
+    return x >= X && x < X + W && y >= TOP && i < this.game.strata.length ? i : -1;
   }
   draw(ctx, { falling, best, picked, reached, t }) {
     const lit = Math.max(1, Math.round(best));
@@ -97,9 +98,9 @@ export class Shaft {
       ctx.strokeStyle = got ? UI.warm : UI.dim;
       const hex = (cx, cy, r) => { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + Math.PI / 6; ctx.lineTo(Math.round(cx + Math.cos(a) * r) + 0.5, Math.round(cy + Math.sin(a) * r) + 0.5); } ctx.closePath(); ctx.stroke(); };
       // A wider frame is drawn as its cells, deeper casting as bells within a bell. They must not look alike.
-      if (g.hang && !g.nest) for (let i = 0; i < g.hang; i++) hex(x + (i - (g.hang - 1) / 2) * 9, y, 3.6);
+      if (g.radius) { ctx.fillStyle = ctx.strokeStyle; for (const c of cells(g.radius, g.gone)) { const [a, b] = px(...c); ctx.fillRect(Math.round(x + (a / CW) * 4) - 1, Math.round(y + (b / CW) * 4) - 1, 2, 2); } }
+      else if (g.hang && !g.nest) for (let i = 0; i < g.hang; i++) hex(x + (i - (g.hang - 1) / 2) * 9, y, 3.6);
       else if (g.slots && !g.nest) for (let i = 0; i < g.slots; i++) ctx.strokeRect(Math.round(x - g.slots * 2.5 + i * 5) + 0.5, Math.round(y - 2) + 0.5, 3, 3);
-      else if (g.radius) { ctx.fillStyle = ctx.strokeStyle; for (const c of cells(g.radius)) { const [a, b] = px(...c); ctx.fillRect(Math.round(x + (a / CW) * 4) - 1, Math.round(y + (b / CW) * 4) - 1, 2, 2); } }
       else { if (g.slots) hex(x, y, 8); layers(ctx, x, y, g.nest, 3, g.nest, ctx.strokeStyle); ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(x, y, 1, 1); }
     }
     ctx.restore();

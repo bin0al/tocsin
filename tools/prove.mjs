@@ -15,7 +15,7 @@ const script = JSON.parse(readFileSync(new URL('../data/strata.json', import.met
 function stage(i, ms) {
   const have = haveAt(i), need = log10(parseBig(script.strata[i].at)), parts = loadParts(), casts = [], hang = have.hang;
   const best = (list) => list.reduce((x, y) => (y.value > x.value ? y : x));
-  const search = (use, score) => best([1, 2, 3].map((seed) => anneal({ radius: have.radius, parts, ids: use, hang, seed: seed + i * 10, score, ms: ms / 3 })));
+  const search = (use, score) => best([1, 2, 3].map((seed) => anneal({ radius: have.radius, gone: have.gone, parts, ids: use, hang, seed: seed + i * 10, score, ms: ms / 3 })));
   const mine = () => casts.slice(-2).map((c) => c.id);
   for (let n = 1; n <= have.nest; n++) {
     const { board } = search([...have.parts, ...mine()], SCORES.cast);
@@ -29,10 +29,10 @@ function stage(i, ms) {
   for (let s = 0; s < 40; s++) {
     const p = loadParts(); let use = [...have.parts];
     for (let n = 1; n <= have.nest; n++) {
-      const b = fumble({ radius: have.radius, parts: p, ids: use, hang, seed: s * 31 + n + i * 977, score: SCORES.cast, steps: 250 });
+      const b = fumble({ radius: have.radius, gone: have.gone, parts: p, ids: use, hang, seed: s * 31 + n + i * 977, score: SCORES.cast, steps: 250 });
       p['#' + n] = { response: respond(b.board, p, LOG) }; use = [...have.parts, '#' + n];
     }
-    tries.push(fumble({ radius: have.radius, parts: p, ids: use, hang, seed: s * 57 + i * 977, score: SCORES.total, steps: 250 }).value);
+    tries.push(fumble({ radius: have.radius, gone: have.gone, parts: p, ids: use, hang, seed: s * 57 + i * 977, score: SCORES.total, steps: 250 }).value);
   }
   tries.sort((x, y) => x - y);
   return { i, need, casts, board: got.board, found: got.value, brute, median: tries[20], clear: tries.filter((v) => v >= need).length / 40 };
