@@ -9,10 +9,20 @@
   html, body { margin: 0; height: 100%; background: #0b0910; overflow: hidden; }
   body { display: grid; place-items: center; }
   canvas { image-rendering: pixelated; display: block; touch-action: none; cursor: default; }
+  #touch { display: none; }
+  @media (pointer: coarse) {
+    html, body { overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #stage { position: fixed; left: 50%; top: 50%; width: max-content; display: flex; transform: translate(-50%, -50%); }
+    #stage.turned { transform: translate(-50%, -50%) rotate(90deg); }
+    #touch { display: flex; flex-direction: column; gap: 6px; width: 60px; padding-left: 8px; }
+    #touch button { flex: 1; display: grid; place-items: center; padding: 0; background: #14101b; border: 1px solid #322c3b; border-radius: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    #touch button:active { background: #322c3b; }
+    #touch .strike { flex: 2.4; border-color: #6f6879; }
+  }
 </style>
 </head>
 <body>
-<canvas id="c" width="640" height="360" aria-label="Tocsin"></canvas>
+<div id="stage"><canvas id="c" width="640" height="360" aria-label="Tocsin"></canvas><nav id="touch"></nav></div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

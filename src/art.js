@@ -1,5 +1,5 @@
 // Every sprite is drawn from distance fields at 1:1 pixels, then cached.
-import { rgb, css, hueOf } from './color.js';
+import { rgb, css, hueOf, UI } from './color.js';
 import { DIRS, cells } from './hex.js';
 
 export const CW = 36, CH = 31; // cell pitch in pixels
@@ -114,5 +114,9 @@ export function hexPath(ctx, x, y, s = 1) {
   ctx.beginPath();
   for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + Math.PI / 6; ctx.lineTo(Math.round(x + Math.cos(a) * 21 * s) + 0.5, Math.round(y + Math.sin(a) * 21 * s) + 0.5); }
   ctx.closePath();
+}
+// How deep casts may sit inside casts: one circle a layer, bright as far in as they are used.
+export function layers(ctx, x, y, n, step, used = n, on = UI.warm, off = UI.dim) {
+  for (let i = 1; i <= n; i++) { ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, i * step, 0, Math.PI * 2); ctx.strokeStyle = i <= used ? on : off; ctx.stroke(); }
 }
 export const hot = (pc, L = 0.8, a = 1) => css(L, 0.15, hueOf(pc), a);

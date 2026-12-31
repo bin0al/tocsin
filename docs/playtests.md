@@ -1,6 +1,93 @@
 # Playtests (SPOILERS)
 Newest first. His words, then our reading of them, kept separate.
 
+## 6. Ties, limits and phones
+**Date, build:** 2026-12-31, c27d401. His own notes, plus a few friends who have played
+**Reached:** past stratum 9 (nest 2), so over the 1e21 wall
+**He said:**
+- A kin's trigger "looks exactly like the 'normal' ones, but can't contribute to a merge along its path, and in general,
+  isn't really a projectile in the same sense". It makes the timeline "much harder to read".
+- "Some of the unlocks are unclear; This is fine for bells, since experimentation is half of the fun." The one after kin is
+  "somewhat similar in style to the first hex expansion", and "I think it allows for nested casted bells?" But he "can't go
+  back and verify prior behavior", so "there simply isn't a practical way to get answers for myself".
+- Several people are trying it on phones, where it does not scale or work well. Low priority to him.
+
+**We think:**
+- The kin link was a false statement: same mark, same motion, different rules. It could even lie along a real path.
+- He drew the line better than we had. A bell is a question he can test. A raised limit is a fact, and the state before it
+  is gone, so silence there is only obscurity. His guess was right, and he had to doubt it.
+- On a phone there was no way to lift, undo or see a cell's sums, and upright it shrank to a strip.
+- He did not say how he got past 1e21. Not asked yet.
+
+**So we did:** ties are bows that light at once, with a ring closing on the hearer. Raised limits are stated, before and
+after, when won and whenever that stratum is pointed at, and the thing raised is outlined on screen. A second meter shows
+layers. Frame and nest glyphs no longer look alike. Touch: gestures, a button bar, sideways when upright.
+**Watch for:** does the bow read without a word; does he use the layers; do the phone players stay.
+
+## 5. Six per cent short
+**Date, build:** 2026-12-25, c27d401
+**Reached:** stratum 8 (kin), best 9.41e20 against a need of 1e21
+**He said:**
+- "Stuck *just* on the cusp." Several attempts "involving heavy use of kin bells, and more using just a few (primarily as a
+  quick way to get ringing on an opposing side for earlier splitting)".
+- Best layout is "still pretty basic": "a single powerful cast bell (1493, one outlet) to start, then a second copy of that
+  cast bell ultimately receiving 5 simultaneous strikes".
+- "This strata *feels* extremely difficult, but it's hard to say for sure, because I'm not sure if I'm missing any major
+  strategies or features." Asked whether our testing shows a missing idea or a harder wall.
+
+**We think:**
+- The layout is nearly perfect and the bell is weak. With his 1493 cast hung twice, the solver without kin tops out at
+  1e20.6 to 1e21.4 and with kin at 1e25. He has wrung it dry by hand.
+- The same search with a better cast, still one outlet and only the four parts from before the twin (8,767), gives 1e25.8
+  without kin and 1e29.8 with it. With twin and kin a one-outlet cast reaches about 20,000. The bell is where the room is.
+- He piles sounds onto the last cast, so he uses the power. He has not said he sees why it makes the bell itself matter
+  so much, and has not gone back to recast. That is the missing idea, and it is a strategy, not a feature.
+- He does not mention the twin. Still open.
+- He could not tell "hard" from "missing something". That is a fair complaint about the shaft, whichever it was.
+
+**So we did:** no rule or threshold changed. Told him it is no wall, that no feature is missing, and to look at the bell
+before the layout. Did not name the power or the twin.
+
+**Then he said:** everything he recasts "seems to come up shorter than 1493". "I did see that the cast bells being struck is
+exponentially louder as more projectiles hit at once, but this doesn't seem to apply to non-casted bells, and it doesn't
+seem as if I can cast bells with casted bells inside them." His method: "maximizing the number of splits while minimizing
+'wasted' projectiles (those hitting dead bells or leaving the board, outside of the few intended outlet projectiles)".
+
+**We think:** he has the power, and both his limits are true at nest 1. His yardstick is what holds the bell down. Loudest
+one-outlet casts found, radius 2, reed fork yoke slow unless noted:
+
+| Constraint | Loudest | |
+| --- | --- | --- |
+| none | 9,712 | 5 of 10 runs agree; 6 to 9 sounds die in spent bells |
+| nothing wasted | 6,889 | 2 of 10 runs agree |
+| only one bell may merge | 138 | |
+| twin allowed | 20,124 | |
+| all his parts | 24,102 | runs vary, so a floor |
+| all his parts, any outlets | 97,080 | runs vary, so a floor |
+
+Waste costs a third at most. What the best boards share is six to ten small merges, nearly all of two sounds, one after
+another. The frame runs out of cells before it runs out of sound.
+
+**So we did:** told him the numbers, that waste is the smaller matter, and (marked as a nudge) to count merges in a row.
+Did not mention nesting to come, or the twin.
+
+**Then he showed the bell:** a picture, rebuilt exactly (1,493, one outlet of 1,032, nothing wasted). Reeds, forks and yokes
+only. "This has 10 merges." Max splits and min waste "should, in theory, maximize merges".
+
+**We think:**
+- His theory is right about the number of merges and the number is the wrong thing. He has ten; the loudest bell has seven.
+  But his fall side by side, at most five in a row, and the loudest has all seven in a row. "Count merges" was a poor nudge.
+- Every mouth points down or right, so the sound crosses the frame once and is done by tick 6. The loudest bells, from
+  the same three parts, wind about and take 11.
+- His bell is a perfect local peak. Of all 2,030,625 boards one or two cells away (four early parts, empty cells, any
+  hammer), none is louder. Careful editing could never have got him off it. That is what "everything comes up short" was.
+- He has never put kin or twin inside a cast. Kin for the reed at -2,2 gives 1,682 (outlet 1,158, same tick), worth about
+  1.9e21 in his frame. Kin at -2,1 gives 1,544, about 1.1e21.
+
+**So we did:** told him in a row beats side by side, that small edits cannot improve this shape, and that one swap with a
+part he owns reaches 1,682. Did not say which part or cell.
+**Watch for:** does a recast carry him well past 1e21; does he say why; does the twin turn up in it.
+
 ## 4. Kin, on the reworked shaft
 **Date, build:** 2026-12-25, 34ff8ff
 **Reached:** stratum 8 (kin) under the new rules, still descending

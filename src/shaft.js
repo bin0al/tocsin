@@ -1,6 +1,7 @@
 // The shaft: a cross-section that a strike's loudness falls down. Depth is logarithmic, then some.
 import { rgb, css, UI } from './color.js';
-import { paint, bell, hammerSprite } from './art.js';
+import { paint, bell, layers, px, CW } from './art.js';
+import { cells } from './hex.js';
 import { text, width } from './font.js';
 import { log10 } from './num.js';
 
@@ -95,11 +96,11 @@ export class Shaft {
     else {
       ctx.strokeStyle = got ? UI.warm : UI.dim;
       const hex = (cx, cy, r) => { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + Math.PI / 6; ctx.lineTo(Math.round(cx + Math.cos(a) * r) + 0.5, Math.round(cy + Math.sin(a) * r) + 0.5); } ctx.closePath(); ctx.stroke(); };
-      const rings = g.radius ? g.radius : g.nest || 0;
+      // A wider frame is drawn as its cells, deeper casting as bells within a bell. They must not look alike.
       if (g.hang && !g.nest) for (let i = 0; i < g.hang; i++) hex(x + (i - (g.hang - 1) / 2) * 9, y, 3.6);
       else if (g.slots && !g.nest) for (let i = 0; i < g.slots; i++) ctx.strokeRect(Math.round(x - g.slots * 2.5 + i * 5) + 0.5, Math.round(y - 2) + 0.5, 3, 3);
-      else if (g.radius) { hex(x, y, 3); hex(x, y, 3 + rings * 3); }
-      else for (let i = 1; i <= rings + 1; i++) hex(x, y, i * 3);
+      else if (g.radius) { ctx.fillStyle = ctx.strokeStyle; for (const c of cells(g.radius)) { const [a, b] = px(...c); ctx.fillRect(Math.round(x + (a / CW) * 4) - 1, Math.round(y + (b / CW) * 4) - 1, 2, 2); } }
+      else { if (g.slots) hex(x, y, 8); layers(ctx, x, y, g.nest, 3, g.nest, ctx.strokeStyle); ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(x, y, 1, 1); }
     }
     ctx.restore();
   }

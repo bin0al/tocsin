@@ -1,23 +1,28 @@
 import { Game } from './game.js';
 import { simulate } from './sim.js';
-import { DIRS, cells, inside, key, unkey, pitchOf, pitchClass } from './hex.js';
+import { DIRS, cells, dist, inside, key, unkey, pitchOf, pitchClass } from './hex.js';
 import { UI, css, hueOf } from './color.js';
-import { bell, cellSprite, glowSprite, hammerSprite, hexPath, px, hot, UNIT, CW, CH } from './art.js';
+import { bell, cellSprite, glowSprite, hammerSprite, hexPath, layers, px, hot, UNIT, CW, CH } from './art.js';
 import { text, width, wrap } from './font.js';
 import { log10, show } from './num.js';
 import { Shaft, X as SX, W as SW, TOP } from './shaft.js';
 import { listen } from './input.js';
+import { coarse, buttons, BAR } from './touch.js';
 import * as audio from './audio.js';
 
 const VW = 640, VH = 360, BX = 296, BY = 164, SAVE = 'tocsin.save';
 const TL = { x: 152, y: 334, w: 288, h: 22 };
-const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+const stage = document.getElementById('stage'), canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
+// A phone held upright gets the game on its side, as large as the screen allows, until it is turned.
+let turned = false;
 const fit = () => {
-  const d = devicePixelRatio || 1, raw = Math.min((innerWidth * d) / VW, (innerHeight * d) / VH), s = (raw >= 1 ? Math.floor(raw) : raw) / d;
+  const touch = coarse.matches; turned = touch && innerWidth < 600 && innerHeight > innerWidth; stage.classList.toggle('turned', turned);
+  const w = (turned ? innerHeight : innerWidth) - (touch ? BAR : 0), h = turned ? innerWidth : innerHeight;
+  const d = devicePixelRatio || 1, raw = Math.min((w * d) / VW, (h * d) / VH), s = (raw >= 1 && !touch ? Math.floor(raw) : raw) / d;
   canvas.style.width = VW * s + 'px'; canvas.style.height = VH * s + 'px';
 };
-addEventListener('resize', fit); fit();
+addEventListener('resize', fit); coarse.addEventListener('change', fit); fit();
 
 const load = (f) => fetch(new URL('../data/' + f, import.meta.url)).then((r) => r.json());
 const [partList, script] = await Promise.all([load('parts.json'), load('strata.json')]);
@@ -28,9 +33,10 @@ const shaft = new Shaft(game);
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(game.dump())); } catch { /* storage unavailable */ } };
 
 const ui = {
-  time: 0, device: 'mouse', cur: [0, 0], mouse: [0, 0], sel: 0, rot: 0, drag: null, scrub: null, scrubbing: false,
+  time: 0, device: coarse.matches ? 'touch' : 'mouse', cur: [0, 0], mouse: [0, 0], sel: 0, rot: 0, drag: null, scrub: null, scrubbing: false,
   play: null, reply: null, fold: null, outro: null, shake: [-1, 0], picked: -1, lore: null, muted: false,
   reached: game.reached, best: shaft.depth(log10(game.best)), fall: null, shown: null, idle: 0,
+  balk: [null, 0],
 };
 
 // --- what can be held
@@ -51,6 +57,10 @@ const cellAt = (x, y) => {
   }
   return best;
 };
+// The two limits on cast bells: how many the frame bears, and how deep they may sit in each other.
+const METER = { y: 200, hang: 19, nest: 112 };
+const meterAt = (x, y) => (Math.abs(y - METER.y) > 9 || !game.have.slots ? null : x > 8 && x < 14 + game.have.hang * 11 ? 'hang' : Math.abs(x - METER.nest) < 11 ? 'nest' : null);
+const depth = () => (Object.keys(game.board.bells).length ? game.nestOf(game.board) : 0);
 const hammerXY = () => { const [x, y] = px(...game.board.hammer); return [BX + x, BY + y - 15]; };
 
 // --- playback. Ticks are exact; seconds are theatre.
@@ -123,7 +133,7 @@ const verbs = {
     const h = hand(), [q, r] = ui.cur;
     if (h.slot !== undefined && !h.id) return verbs.cast(h.slot);
     if (game.at(q, r)) game.turn(q, r, 1);
-    else if (!game.place(q, r, h.id, ui.rot)) { ui.shake = [ui.sel, 0.3]; audio.thud(); return; }
+    else if (!game.place(q, r, h.id, ui.rot)) { ui.shake = [ui.sel, 0.3]; if (!game.canHang(q, r, h.id)) ui.balk = ['hang', 0.6]; audio.thud(); return; }
     audio.tick(game.at(q, r).rot); touch();
   },
   turn(by) {
@@ -143,7 +153,7 @@ const verbs = {
   cast(slot = game.shelf.findIndex((x) => !x)) {
     const before = game.board;
     if (slot < 0 || slot >= game.have.slots) return;
-    if (!game.cast(slot)) { ui.shake = [game.have.parts.length + slot, 0.3]; audio.thud(); return; }
+    if (!game.cast(slot)) { ui.shake = [game.have.parts.length + slot, 0.3]; if (depth() > game.have.nest) ui.balk = ['nest', 0.6]; audio.thud(); return; }
     ui.sel = game.have.parts.length + slot; ui.rot = 0; ui.fold = { board: before, slot, t: 0 };
     voice(game.shelf[slot]).forEach((p, i) => audio.ring(fold12(p), 0.12, 0, i * 0.04));
     touch();
@@ -167,15 +177,24 @@ const verbs = {
     const [q, r] = [ui.cur[0] + DIRS[best][0], ui.cur[1] + DIRS[best][1]];
     if (inside(q, r, game.board.radius)) ui.cur = [q, r];
   },
-  pointer(kind, x, y) {
+  pointer(kind, x, y, device = 'mouse') {
+    const finger = device === 'touch';
+    if (kind === 'cancel') { ui.drag = null; ui.scrubbing = false; return; }
+    if (kind === 'hold') { // on something that can be lifted or unfolded; anywhere else it is still a tap or a drag
+      if (ui.outro || ui.scrubbing || ui.justCast || ui.drag?.hammer || (ui.drag && !ui.drag.bell)) return;
+      ui.drag = null; kind = 'alt';
+    }
     ui.mouse = [x, y];
     const c = cellAt(x, y), [hx, hy] = hammerXY();
-    const onHammer = Math.hypot(x - hx, y - hy) < 8;
-    if (kind === 'move') {
-      ui.device = 'mouse';
-      if (c) ui.cur = c;
+    const onHammer = Math.hypot(x - hx, y - hy) < (finger ? 12 : 8);
+    // A finger never hovers, so its landing also does what pointing does.
+    if (kind === 'move' || (finger && kind === 'down')) {
       ui.over = { cell: c, hammer: onHammer };
       ui.picked = shaft.stratumAt(x, y); if (ui.picked >= ui.reached) ui.picked = -1;
+    }
+    if (kind === 'move') {
+      ui.device = device;
+      if (c && (!finger || ui.drag)) ui.cur = c;
       if (ui.scrubbing) scrubTo(x);
       canvas.style.cursor = onHammer || itemUnder(x, y) >= 0 ? 'pointer' : 'default';
       return;
@@ -188,10 +207,11 @@ const verbs = {
       return;
     }
     if (kind === 'down') {
-      if (y > TL.y - TL.h - 4 && y < TL.y + 8 && x > TL.x - 8 && x < TL.x + TL.w + 8) { ui.scrubbing = true; if (ui.play) settle(); scrubTo(x); return; }
+      ui.justCast = item?.slot !== undefined && !item.id; // so that holding on does not unfold it again
+      if (y > TL.y - TL.h - 4 && y < TL.y + (finger ? 26 : 8) && x > TL.x - 8 && x < TL.x + TL.w + 8) { ui.scrubbing = true; if (ui.play) settle(); scrubTo(x); return; }
       if (item) { if (item.slot !== undefined && !item.id) verbs.cast(item.slot); else verbs.select(it); return; }
       if (onHammer) ui.drag = { hammer: true, x, y };
-      else if (c) { ui.cur = c; ui.drag = { from: c, bell: game.at(...c), x, y }; }
+      else if (c) { ui.drag = { from: c, bell: game.at(...c), x, y, look: finger && key(...c) !== key(...ui.cur) }; ui.cur = c; }
       return;
     }
     // up
@@ -203,23 +223,39 @@ const verbs = {
     else if (d.bell && moved) {
       if (c) game.move(d.from, c); else { ui.cur = d.from; verbs.lift(); return; }
       audio.tick(1); touch();
-    } else if (c) { ui.cur = c; verbs.act(); }
+    } else if (d.look && d.bell) audio.tick(2); // the first tap on a bell only points at it, so its sums can be read
+    else if (c) { ui.cur = c; verbs.act(); }
   },
 };
 const itemUnder = (x, y) => items().findIndex((_, i) => { const b = itemAt(i); return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h; });
 const scrubTo = (x) => { ui.scrub = Math.max(0, Math.min(1, (x - TL.x) / TL.w)) * game.sim.ticks; ui.reply = null; };
-const poll = listen(canvas, (fx, fy) => [fx * VW, fy * VH], verbs);
+const poll = listen(canvas, (fx, fy) => (turned ? [fy * VW, (1 - fx) * VH] : [fx * VW, fy * VH]), verbs);
+buttons(document.getElementById('touch'), verbs);
 
 // --- update
 const lines = (i) => (i === 'secret' ? script.secret : game.strata[i]);
-const readTime = (i) => 3.8 + (lines(i).ringers.length + lines(i).survey.length) / 30;
+// A new bell is left for the player to work out. A new limit is not a puzzle and cannot be tested against the old
+// one, so it is stated, before and after.
+const LIMITS = {
+  radius: (was, now) => `the frame now has ${cells(now).length} cells, up from ${cells(was).length}`,
+  slots: (was, now) => `the shelf now keeps ${now} cast bells, up from ${was}`,
+  hang: (was, now) => `the frame now bears ${now} cast bells at once, up from ${was}`,
+  nest: (was, now) => `a cast bell can now have cast bells inside it, ${now} layers deep, up from ${was}`,
+};
+const news = (i) => {
+  if (i === 'secret') return [];
+  const g = game.limits(i);
+  if (g.nest?.[0] === 0) return ['a whole frame can now be cast as one bell', 'the frame bears 1 cast bell at once'];
+  return Object.entries(g).map(([k, [was, now]]) => LIMITS[k](was, now));
+};
+const readTime = (i) => 3.8 + (lines(i).ringers.length + lines(i).survey.length + news(i).join('').length) / 30;
 function update(dt) {
   ui.time += dt; ui.idle += dt;
   if (ui.lore) {
     if (ui.play || ui.outro) ui.lore.t += dt; // wait to be read
     else if (ui.lore.next.length && ui.time - ui.lore.t > readTime(ui.lore.i)) ui.lore = { i: ui.lore.next[0], t: ui.time, next: ui.lore.next.slice(1) };
   }
-  ui.shake[1] = Math.max(0, ui.shake[1] - dt);
+  ui.shake[1] = Math.max(0, ui.shake[1] - dt); ui.balk[1] = Math.max(0, ui.balk[1] - dt);
   if (ui.fold && (ui.fold.t += dt * 2.6) >= 1) ui.fold = null;
   const p = ui.play;
   if (p) {
@@ -261,6 +297,22 @@ const along = (f, t) => {
 };
 const sprite = (img, x, y) => ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2));
 
+// Kin and the like need no path, so nothing travels. The tie is a bow, which no sound in flight can follow; it lights
+// all at once, and a ring in the caller's colour closes on the bell that heard, landing as it rings.
+function drawLink(f, t, idle) {
+  const pc = pitchClass(...f.path[0]), [a, b] = [at(...f.path[0]), at(...f.path[1])], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+  const u = (t - f.start) / (f.end - f.start), lit = t !== null && u >= 0 && u <= 1.6, gap = lit && !idle ? 1 : 4, n = Math.floor(len / gap);
+  let px0, py0;
+  for (let i = Math.ceil(15 / gap); i <= n - 15 / gap; i++) {
+    const k = i / n, bow = 0.8 * k * (1 - k), x = Math.round(a[0] + dx * k + dy * bow), y = Math.round(a[1] + dy * k - dx * bow);
+    if (x === px0 && y === py0) continue;
+    px0 = x; py0 = y;
+    ctx.fillStyle = lit && !idle ? hot(pc, 0.82, u < 1 ? 1 - u * 0.5 : 0.5 - (u - 1) * 0.8) : hot(pc, 0.6, (idle ? 0.45 : 0.12) + k * (idle ? 0.5 : 0.2));
+    ctx.fillRect(x, y, 1, 1);
+  }
+  if (lit && u <= 1) { ctx.strokeStyle = hot(pc, 0.85, (idle ? 0.3 : 0.4) + 0.4 * u); hexPath(ctx, ...b, 1.7 - 0.78 * u); ctx.stroke(); }
+}
+
 function drawFrame() {
   const { board, sim } = game, busy = ui.play || ui.scrub !== null;
   const t = ui.play ? tickAt(ui.play, ui.play.s) : ui.scrub;
@@ -277,12 +329,7 @@ function drawFrame() {
   // Ghost: where sound will go, always visible, with motes that keep real time.
   const few = sim.flights.slice(0, 260), loop = !busy && !ui.reply && sim.ticks > 0 && sim.ticks < 90 ? ((ui.time * 4.5) % (sim.ticks + 5)) : -1;
   for (const f of few) {
-    if (f.link) {
-      const [a, b] = [at(...f.path[0]), at(...f.path[1])], n = Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5);
-      ctx.fillStyle = hot(pitchClass(...f.path[0]), 0.6, 0.5);
-      for (let i = 2; i < n - 1; i++) ctx.fillRect(Math.round(a[0] + ((b[0] - a[0]) * i) / n), Math.round(a[1] + ((b[1] - a[1]) * i) / n), 1, 1);
-      continue;
-    }
+    if (f.link) continue;
     const [x0, y0] = at(...f.path[0]), [x1, y1] = at(...f.path[f.path.length - 1]), [ux, uy] = UNIT[f.dir];
     const len = Math.hypot(x1 - x0, y1 - y0) - (f.out ? 20 : 11), dead = lateBlow.has(key(...f.path[f.path.length - 1]) + '@' + f.end);
     ctx.fillStyle = dead ? UI.line : busy ? UI.line : UI.dim;
@@ -290,6 +337,10 @@ function drawFrame() {
     if (dead) { const x = Math.round(x0 + ux * (len - 2)), y = Math.round(y0 + uy * (len - 2)); ctx.fillStyle = UI.faint; for (const [a, b] of [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]]) ctx.fillRect(x + a, y + b, 1, 1); }
     if (loop >= f.start && loop <= f.end) { const [x, y] = along(f, loop); ctx.fillStyle = dead ? UI.dim : UI.warm; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); }
   }
+
+  // Drawn over the paths. A tie to a bell that had already rung did nothing, so it is not shown.
+  const ties = few.filter((f) => f.link && !lateBlow.has(key(...f.path[1]) + '@' + f.end));
+  for (const f of ties) if (!busy) drawLink(f, loop < 0 ? null : loop, true);
 
   for (const k in board.bells) {
     const b = board.bells[k], [q, r] = unkey(k), rs = ringAt.get(k);
@@ -312,8 +363,9 @@ function drawFrame() {
     }
     ctx.restore();
     const lm = Math.max(1, log10(sim.rings.reduce((m, r) => (!r.dead && r.loud > m ? r.loud : m), 1n)));
+    for (const f of ties) drawLink(f, t, false);
     for (const f of few) {
-      if (t < f.start || t > f.end) continue;
+      if (f.link || t < f.start || t > f.end) continue;
       const [x, y] = along(f, t), pc = pitchClass(...f.path[0]), s = 1 + Math.round(2 * (log10(f.sum) / lm));
       ctx.fillStyle = hot(pc, 0.85);
       ctx.fillRect(Math.round(x) - s, Math.round(y), s * 2 + 1, 1); ctx.fillRect(Math.round(x), Math.round(y) - s, 1, s * 2 + 1);
@@ -364,10 +416,13 @@ function drawTray() {
     }
   });
   // One mark for every cast bell the frame will bear, filled as they are hung.
+  const jolt = (what) => (ui.balk[0] === what && ui.balk[1] ? Math.round(Math.sin(ui.time * 60) * 2) : 0);
   for (let i = 0; i < game.have.hang; i++) {
-    const x = 19 + i * 11, full = i < game.hung(); hexPath(ctx, x, 200, 0.2);
+    const x = METER.hang + i * 11 + jolt('hang'), full = i < game.hung(); hexPath(ctx, x, METER.y, 0.2);
     ctx.strokeStyle = full ? UI.bright : UI.dim; ctx.stroke(); if (full) { ctx.fillStyle = UI.text; ctx.fill(); }
   }
+  // And one circle for every layer a cast may have, filled as deep as this frame would go.
+  if (game.have.nest) layers(ctx, METER.nest + jolt('nest'), METER.y, game.have.nest, 2.5, depth(), UI.bright);
   if (ui.fold) {
     const { board, slot, t } = ui.fold, b = itemAt(game.have.parts.length + slot), e = t * t * (3 - 2 * t);
     for (const k in board.bells) {
@@ -403,7 +458,9 @@ function drawReadout() {
   }
 
   // The bell under the cursor, as arithmetic.
-  const over = ui.device !== 'mouse' || ui.over?.cell;
+  const meter = ui.device === 'mouse' || ui.device === 'touch' ? meterAt(...ui.mouse) : null;
+  if (meter && !ui.play) text(ctx, meter === 'hang' ? `cast bells on the frame: ${game.hung()} of ${game.have.hang}` : `layers if cast now: ${depth()} of ${game.have.nest}`, BX, 301, UI.text, { align: 0.5 });
+  const over = !meter && (ui.device !== 'mouse' || ui.over?.cell);
   const rs = over ? sim.rings.filter((r) => r.cell === key(...ui.cur) && !r.dead) : [];
   if (rs.length && !ui.play) {
     const s = rs.slice(0, 2).map((r) => {
@@ -425,16 +482,32 @@ function drawLore() {
     for (const line of wrap(s, 340)) { if (n > 0) text(ctx, line.slice(0, n), 126, y, c); n -= line.length; y += 11; }
     n -= 14; y += 2;
   }
+  for (const line of news(pick)) { if (n > 0) text(ctx, line.slice(0, n), 126, y + 2, UI.bright); n -= line.length; y += 11; }
   const r = game.records[pick];
   if (r && ui.picked >= 0) text(ctx, `bells ${r.metal}   ticks ${r.ticks}`, SX, 349, UI.text);
 }
 
+// Whatever a stratum gave is outlined where it now lives: for a while when it is won, and whenever it is pointed at.
+function drawGiven() {
+  const fresh = ui.lore && !ui.play && !ui.outro && ui.time - ui.lore.t < 7, i = ui.picked >= 0 ? ui.picked : fresh ? ui.lore.i : -1;
+  if (i === -1) return;
+  const part = i === 'secret' ? script.secret.part : game.strata[i].gift.part, g = i === 'secret' ? {} : game.limits(i), parts = game.have.parts;
+  ctx.save(); ctx.strokeStyle = UI.bright; ctx.globalAlpha = 0.55 + 0.35 * Math.sin(ui.time * 4);
+  if (part) { const b = itemAt(parts.indexOf(part)); ctx.strokeRect(b.x - 3.5, b.y + 0.5, b.w - 1, b.h - 2); }
+  if (g.radius) for (const [q, r] of cells(g.radius[1])) if (dist(q, r) > g.radius[0]) { hexPath(ctx, ...at(q, r), 0.94); ctx.stroke(); }
+  if (g.slots) for (let s = g.slots[0]; s < g.slots[1]; s++) { const b = itemAt(parts.length + s); hexPath(ctx, b.x + 18, b.y + 19, 0.98); ctx.stroke(); }
+  if (g.hang) for (let s = g.hang[0]; s < g.hang[1]; s++) { hexPath(ctx, METER.hang + s * 11, METER.y, 0.36); ctx.stroke(); }
+  if (g.nest) { ctx.beginPath(); ctx.arc(METER.nest + 0.5, METER.y + 0.5, g.nest[1] * 2.5 + 2, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.restore();
+}
+
 const HINTS = {
+  touch: ['tap place, turn', 'drag move', 'hold lift', 'drag the line for time', 'tap a slot to cast'],
   mouse: ['click place, turn', 'drag move', 'right click lift', 'space strike', 'z undo', 'c cast'],
   keys: ['wasd move', 'e place, turn', 'x lift', 'h hammer', 'tab choose', 'space strike', 'c cast'],
   pad: ['A place, turn', 'B lift', 'X hammer', 'Y strike', 'LB RB choose', 'LT RT time', 'start cast'],
 };
-const READ = { mouse: 'point here to read', keys: '[ ] read', pad: 'right stick read' };
+const READ = { touch: 'tap here to read', mouse: 'point here to read', keys: '[ ] read', pad: 'right stick read' };
 function drawHints() {
   const s = HINTS[ui.device].filter((h) => !h.endsWith('cast') || game.have.slots).join('    ');
   text(ctx, s, BX, 347, UI.faint, { align: 0.5 });
@@ -470,7 +543,7 @@ function frame(now) {
   poll(now / 1000); update(dt);
   ctx.globalAlpha = 1; ctx.fillStyle = UI.void; ctx.fillRect(0, 0, VW, VH);
   shaft.draw(ctx, { falling: ui.fall, best: ui.best, picked: ui.picked, reached: ui.reached, t: ui.time });
-  drawFrame(); drawTray(); drawReadout(); drawLore(); drawHints();
+  drawFrame(); drawTray(); drawReadout(); drawLore(); drawGiven(); drawHints();
   if (ui.outro) {
     drawOutro();
     const ring = Math.floor((ui.outro.t - 5.6) / 0.7);

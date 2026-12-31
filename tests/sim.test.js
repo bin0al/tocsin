@@ -155,6 +155,17 @@ test('unison needs a full, centred, symmetrical peal', () => {
   assert.ok(!g.isUnison(g.sim));
 });
 
+test('every stratum either gives a bell or states a limit it raised', () => {
+  const g = new Game(list, script);
+  g.strata.forEach((s, i) => {
+    const l = g.limits(i);
+    assert.ok(s.gift.part || Object.keys(l).length);
+    for (const [was, now] of Object.values(l)) assert.ok(now > was);
+  });
+  assert.deepEqual(g.limits(8), { nest: [1, 2] });
+  assert.deepEqual(g.limits(7), {});
+});
+
 test('every pitch class has a mark of its own', async () => {
   const { MARKS } = await import('../src/art.js');
   assert.equal(new Set(MARKS.map(String)).size, 12);

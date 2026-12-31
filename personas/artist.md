@@ -9,6 +9,7 @@ You own how it looks, sounds and handles.
   (`MARKS` in `src/art.js`), and from kin onward the cursor lights every cell of the same colour.
 - All colours come from OKLCH via `src/color.js`, so different hues keep equal lightness.
 - Bronze: made by hand. Iron: cast from a board, wearing a map of its insides. Grey: cannot ring (again) this strike.
+- Only sound in flight travels. What needs no path (kin) is a bow that lights all at once, and a ring closing on the hearer.
 - White-ish (`UI.bright`) is for the one thing that needs attention now.
 - The two voices are warm (ringers) and cool (survey), and never named on screen.
 - Serious through proportion, light and motion, not detail for its own sake.
@@ -20,8 +21,10 @@ You own how it looks, sounds and handles.
 - Nobody has judged the mix by ear yet; Claude cannot hear it. Ask Travis about harshness and loudness.
 
 ## Interface
+- Touch covers building, striking, casting, undo and reading, not every shortcut. It is best effort: nothing done for
+  phones may change another platform.
 - Every action exists on mouse, keyboard and gamepad. The hint line follows the last device used.
 - Hints name controls, never mechanics.
 - Progressive disclosure: name in the tray, arithmetic on hover, records only when a stratum is picked.
-- Refusal is a shake and a thud, never a message.
+- Refusal is a shake and a thud, never a message. If a limit refused, its meter shakes too; pointing at a meter names it.
 - Playback is capped at 8 seconds however long the strike is; the timeline shows true ticks.

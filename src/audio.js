@@ -16,7 +16,7 @@ const bellTone = (partials, attack) => (t) => {
 };
 
 export function wake() {
-  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  if (ac) { if (ac.state !== 'running') ac.resume(); return; }
   ac = new (window.AudioContext || window.webkitAudioContext)();
   const comp = ac.createDynamicsCompressor();
   comp.threshold.value = -16; comp.ratio.value = 6;

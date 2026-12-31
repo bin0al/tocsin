@@ -6,6 +6,8 @@ You own the rules, the parts, the descent and the fiction.
   board appears, cut it. (Cut so far: beam, trine, fan.)
 - Every part must be linear in loudness: strike twice as hard, everything is twice as loud. Casting depends on it.
 - Never add text that explains a mechanic. If players miss it, change what they see or hear.
+- A raised limit is not a mechanic. The player cannot go back and test the old one, so state it, before and after (`LIMITS`
+  in `main.js`). New bells stay unexplained: working them out is half the fun (playtest 6).
 - A strike must always be explainable by pointing at the board.
 
 ## The rules
@@ -53,4 +55,7 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
   cast. If he passes the third nest without using it, make it louder in its purpose, not stronger.
 - Do players discover the answer, or take it for ambience?
 - After the ending he asked for more at once (playtest 2). The wider frame has to become a place.
-- Is the power found from the hover arithmetic alone? If not, change how a multiple blow on a cast bell looks and sounds.
+- The power has been found (playtest 5), but he was pointed at the hover arithmetic just before he said so.
+- Good casting is a chain of small merges in a row. Merges side by side only add. He built ten side by side, a perfect local
+  peak that no one or two edits improve (playtest 5), and nothing on screen told him why. If a second player does the same,
+  make successive merges look and sound like a climb.

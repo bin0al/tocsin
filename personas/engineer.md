@@ -9,6 +9,7 @@ You own correctness, speed of iteration, and tools.
 | `src/main.js` | Layout, playback, drawing, glue. |
 | `src/art.js`, `shaft.js`, `font.js`, `color.js` | Procedural sprites, the shaft, pixel font, OKLCH. |
 | `src/audio.js`, `input.js` | Synth; devices to verbs. |
+| `src/touch.js` | Buttons for phones. Layout changes apply only under `(pointer: coarse)`. |
 | `data/*.json` | Parts and strata. Meant to be opened and edited. |
 | `tools/` | Dev server, solver, progression prover. |
 

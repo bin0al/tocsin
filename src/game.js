@@ -42,6 +42,14 @@ export class Game {
     this.view = null;
   }
 
+  // What a stratum changed about the frame itself, as { limit: [before, after] }. Bells are not limits.
+  limits(i) {
+    const had = { ...this.script.start };
+    for (const s of this.strata.slice(0, i)) Object.assign(had, s.gift);
+    const { part, ...rest } = this.strata[i].gift;
+    return Object.fromEntries(Object.entries(rest).map(([k, now]) => [k, [had[k], now]]));
+  }
+
   get sim() { return (this.view ??= simulate(this.board, this.parts)); }
 
   // --- editing. Every edit is one undo step; nothing ever costs anything.

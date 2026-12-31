@@ -2,9 +2,24 @@
 export function listen(canvas, toGame, on) {
   const at = (e) => { const r = canvas.getBoundingClientRect(); return toGame((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvas.addEventListener('pointermove', (e) => on.pointer('move', ...at(e), e.buttons));
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); on.any('mouse'); on.pointer(e.button === 2 ? 'alt' : 'down', ...at(e), e.buttons); });
-  canvas.addEventListener('pointerup', (e) => { if (e.button === 0) on.pointer('up', ...at(e), e.buttons); });
+  // One finger at a time. Holding it still is the right button.
+  const HOLD = 450, SLOP = 10;
+  let hold = null;
+  const drop = () => { if (hold) clearTimeout(hold.timer); hold = null; };
+  const by = (e) => (e.pointerType === 'touch' ? 'touch' : 'mouse');
+  canvas.addEventListener('pointermove', (e) => {
+    if (!e.isPrimary) return;
+    if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > SLOP) drop();
+    on.pointer('move', ...at(e), by(e));
+  });
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) return;
+    canvas.setPointerCapture(e.pointerId); on.any(by(e)); on.pointer(e.button === 2 ? 'alt' : 'down', ...at(e), by(e));
+    if (by(e) === 'touch') { drop(); const p = at(e); hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { hold = null; on.pointer('hold', ...p, 'touch'); }, HOLD) }; }
+  });
+  // Phones only allow sound to start once the finger lifts, so wake on both ends of a tap.
+  canvas.addEventListener('pointerup', (e) => { if (!e.isPrimary) return; drop(); on.any(by(e)); if (e.button === 0) on.pointer('up', ...at(e), by(e)); });
+  canvas.addEventListener('pointercancel', (e) => { if (!e.isPrimary) return; drop(); on.pointer('cancel', ...at(e), by(e)); });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (e.deltaY) on.turn(e.deltaY > 0 ? -1 : 1); }, { passive: false });
 
   const keys = {

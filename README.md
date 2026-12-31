@@ -15,4 +15,6 @@ A browser game with no dependencies. `npm start`, then open http://localhost:842
 | Clear the frame | N | N | |
 | Mute | M | M | |
 
+On a phone: tap to place, tap a selected bell to turn it, hold to lift, drag to move. The rest is on the buttons.
+
 `docs/`, `personas/` and `tests/proofs.json` contain spoilers.

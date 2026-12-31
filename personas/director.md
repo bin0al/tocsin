@@ -8,7 +8,7 @@ Pillars, in priority order. When two conflict, the higher wins.
 1. **Legible.** Every number can be traced to its cause on screen. No hidden dice, no randomness at all.
 2. **Free to try.** Unlimited parts, unlimited undo, instant strikes. Nothing decays, nothing is lost.
 3. **It tips.** Understanding, not grinding, takes a player from tens to numbers with hundreds of digits.
-4. **Unexplained.** Controls may be labelled. Mechanics never are.
+4. **Unexplained.** Controls may be labelled, and so may limits (how many, how deep, how wide). Mechanics never are.
 5. **Two readings.** Everything in the fiction supports both voices equally, to the end.
 
 ## What it is not
