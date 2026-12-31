@@ -152,13 +152,21 @@ export class Game {
   }
   // Open a shelved bell back out onto the frame. A board already there is cast into the slot in its place, so neither is
   // lost. Only a board that cannot be cast is 'replaced', and undo brings that back.
-  // One made on a frame of another shape opens with the bells that still have a cell; `unfit` counts the rest.
-  unfold(slot) {
+  // One made on a frame of another shape cannot be made again, so it leaves the shelf only when `sure`. Until then the bells
+  // that still have a cell are 'shown' if there is somewhere to put what is on the frame, and otherwise nothing is touched ('kept').
+  unfold(slot, sure = false) {
     const id = this.shelf[slot];
     if (!id) return false;
     const next = this.trim(this.pool[id]), shelf = [...this.shelf];
     const busy = Object.keys(this.board.bells).length > 0 && canon(this.board) !== canon(next), swap = busy && this.canCast();
-    this.unfit = Object.keys(this.pool[id].bells).length - Object.keys(next.bells).length;
+    if (!sure && !this.fits(this.pool[id])) {
+      const free = shelf.indexOf(null);
+      if (!Object.keys(next.bells).length || (busy && !(swap && free >= 0))) return 'kept';
+      if (canon(this.board) === canon(next)) return 'shown';
+      if (busy) shelf[free] = this.define(this.board);
+      this.commit(next, shelf);
+      return 'shown';
+    }
     shelf[slot] = swap ? this.define(this.board) : null;
     this.commit(next, shelf); this.refresh();
     return swap ? 'swapped' : busy ? 'replaced' : 'opened';

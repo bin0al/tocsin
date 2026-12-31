@@ -303,10 +303,23 @@ test('when the frame changes shape, the board that no longer fits becomes a bell
     const gap = cells(g.have.radius).find((c) => !holds(...c, g.have));
     assert.equal(g.place(...gap, 'reed', 0), false);
     g.hammer(...gap); assert.ok(holds(...g.board.hammer, g.have));
-    assert.equal(g.unfold(g.have.slots - 1), 'opened');
+    // It cannot be made again here, so opening it to look never takes it off the shelf.
+    const id = g.shelf.at(-1), last = g.have.slots - 1, fits = fill.filter((c) => holds(...c, g.have)).length;
+    assert.equal(g.unfold(last), fits ? 'shown' : 'kept');
+    assert.equal(g.unfold(last), fits ? 'shown' : 'kept', 'nor does asking twice');
+    assert.equal(g.shelf[last], id);
+    // With a full shelf there is nowhere for the board on the frame to go, so nothing moves. With a place free, it goes there.
+    const own = cells(g.have.radius, g.have.gone).at(-1);
+    g.commit({ radius: g.have.radius, hammer: own, bells: { [key(...own)]: b('fork') } });
+    const mine = g.board;
+    assert.deepEqual([g.unfold(last), g.board], ['kept', mine]);
+    g.shelf = [null, ...g.shelf.slice(1)];
+    assert.equal(g.unfold(last), 'shown');
+    assert.deepEqual([g.pool[g.shelf[0]], g.shelf[last]], [mine, id]);
+    assert.equal(g.unfold(last, true), 'opened', 'only being sure lets it go');
+    assert.equal(g.shelf[last], null);
     const left = Object.keys(g.board.bells);
     assert.ok(left.length < fill.length && left.every((k) => holds(...unkey(k), g.have)) && holds(...g.board.hammer, g.have));
-    assert.equal(g.unfit, fill.length - left.length);
     g.undo(); assert.deepEqual(g.pool[g.shelf.at(-1)], struck, 'undo puts it back');
   }
 });
@@ -330,7 +343,7 @@ test('an old save with a full shelf still keeps the board its frame no longer ho
     assert.deepEqual(h.pool[h.shelf.at(-1)].bells, full);
     const again = new Game(list, script, JSON.parse(JSON.stringify(h.dump())));
     assert.deepEqual(again.shelf, h.shelf, 'and it is still there next time');
-    h.unfold(h.have.slots);
+    h.unfold(h.have.slots, true);
     assert.equal(h.shelf.length, h.have.slots, 'its place goes when it does');
     h.undo(); assert.equal(h.shelf.length, h.have.slots + 1);
   }

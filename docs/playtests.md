@@ -2,6 +2,33 @@
 Newest first. His words, then our reading of them, kept separate. Entries marked *agent* are the `blind-playtester`, not a
 person: evidence about what is clear on screen, never about fun, feel, sound or difficulty.
 
+## 13. The new frame, felt as a loss
+**Date, build:** 2026-12-31, f0235d4, the same run as 12
+**Reached:** find 9, on the core and rim
+**He said:**
+- "One bad-feeling situation": "My prior casted bell was vastly out-performing anything I've been able to make so far, but I already
+  wiped it, not realizing I couldn't simply rebuild it after the changed frame layout, so now it's put me significantly further
+  behind, which definitely feels like a loss."
+- "I'm sure there are better casted bells that are theoretically possible now, but I've been unable to beat my basic ~6800k bell in
+  a new, first-layer casted bell without recursion yet."
+
+**Checked** (24 walks, 0.3 s searches; log10):
+- One layer: the old frame 3.8 and the new one 4.0 at equal effort. 6,800 is 3.8, so his bell is as good as careful work gives on either.
+  (We read "6800k" as 6,800: 3 s searches with one layer stop near 1e5.)
+- Find 10 (1e90) is cleared in 79% of walks with the old peal kept, 88% with it lost and one new two-layer bell made, 75% with
+  everything lost and both made again. Hanging only a one-layer bell never gets there (1e22).
+
+**We think:**
+- Two faults. The game let go of a bell that can never be made again, on one click, saying only that some of its bells "had no cell".
+  And the new frame gives nothing back for a one-layer bell, so he is working where there is least to win. The room is in the layers.
+- The real setback is one board. The felt one is much larger, and he is the one who has to feel it.
+
+**So we did:** a bell this frame cannot make leaves the shelf only when asked twice, and says why. Opening it to look keeps it. Told him
+that his first-layer bell does not need beating.
+**Not done:** letting him go back to an old frame. It gained nothing here (79%), but was not walked further down.
+**Watch for:** whether he recovers by layering, and how long the first board on the new frame takes. If it still feels like a loss, the
+new frame needs to pay back at once, in the first bell made on it.
+
 ## 12. The first person to find `other`
 **Date, build:** 2026-12-31, live build 9526c2c, from a fresh start
 **Reached:** `other`; not stuck, still descending

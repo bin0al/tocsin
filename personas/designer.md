@@ -55,7 +55,8 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
 - **The frame changes shape twice**, at 9 and 12: 19 cells, then 25 (core and rim, no second ring), then 30 (hollow), and whole
   at 14 with 37. Each lacks cells the last layout leaned on. The struck board becomes a shelved bell in a place the same stratum adds,
   and the same stratum allows the layer it needs, so that always works. Keep those three gifts together. Frames stay symmetrical
-  about the centre, for the answer. No rule of sound changed: sound crosses a gap as it does any empty cell.
+  about the centre, for the answer. A bell from an older frame can never be made again, so the shelf keeps it until asked twice
+  (playtest 13: he wiped his best one, not knowing). No rule of sound changed: sound crosses a gap as it does any empty cell.
 - Raising a need never takes anything back: `reached` is saved, and a test holds every late depth to what it gave before.
 
 ## Open questions
@@ -68,8 +69,8 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
   an old layout with a fresh cast in it (1e187) beat a fresh layout from a short search (1e149): the game paid for not thinking. With
   the frame changes (40 walks) the stubborn player clears 10 to 14 in 18, 13, 8, 5 and 0% of walks, the patient one in 88, 95, 78, 98
   and about 75%. Within one frame a layout may still be reused: that is the reward for finding it. Two blind testers
-  carried 2 to 4 of 16 to 23 bells onto each new frame (playtest 11; 12 or more before). Unknown: whether a person enjoys starting
-  again, or feels something was taken.
+  carried 2 to 4 of 16 to 23 bells onto each new frame (playtest 11; 12 or more before). The first person to get there felt it as a
+  loss (playtest 13), partly because the game let him throw away what he could not remake. Unknown: whether that was all of it.
 - Do players discover the answer, or take it for ambience?
 - After the ending he asked for more at once (playtest 2). The wider frame has to become a place.
 - The power has been found (playtest 5), but he was pointed at the hover arithmetic just before he said so.

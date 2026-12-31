@@ -68,8 +68,9 @@ const limit = {
   shelf: () => `cast bells on the shelf: ${game.shelf.filter(Boolean).length} of ${game.have.slots}`,
 };
 const SWAP = { mouse: 'right click one to swap', touch: 'hold one to swap', keys: 'choose one, v swap', pad: 'choose one, press right stick to swap' };
+const AGAIN = { mouse: 'right click', touch: 'hold', keys: 'press v', pad: 'press right stick' };
 const UNDO = { mouse: 'z undo', touch: 'undo', keys: 'z undo', pad: 'back undo' };
-const say = (...parts) => { ui.say = [parts.filter(Boolean).join('    '), 4]; };
+const say = (...parts) => { ui.say = [parts.filter(Boolean).join('    '), 4]; ui.asked = null; };
 const refuse = (what, slot, how) => { ui.shake = [slot, 0.3]; ui.balk = [what, 0.6]; say(limit[what](), how); audio.thud(); };
 const depth = () => (Object.keys(game.board.bells).length ? game.nestOf(game.board) : 0);
 const hammerXY = () => { const [x, y] = px(...game.board.hammer); return [BX + x, BY + y - 15]; };
@@ -182,11 +183,20 @@ const verbs = {
     touch();
   },
   unfold(slot = hand().slot) {
-    const before = game.board, did = slot !== undefined && game.unfold(slot);
+    const before = game.board, places = game.shelf, id = game.shelf[slot];
+    const did = slot !== undefined && game.unfold(slot, ui.say[1] > 0 && ui.asked === id); // asked, and the question is still up
     if (!did) return;
+    if (did === 'shown' || did === 'kept') {
+      if (did === 'shown') { audio.tick(5); touch(); } else audio.thud();
+      const put = game.shelf.findIndex((x, i) => x !== places[i]), inTheWay = did === 'kept' && Object.keys(before.bells).length;
+      if (put >= 0) ui.fold = { board: before, slot: put, t: 0 };
+      say('this frame cannot remake it, so the shelf keeps it', `${AGAIN[ui.device]} again to ${inTheWay ? 'open it anyway' : 'let it go'}`);
+      ui.say[1] = 8; ui.asked = id;
+      return;
+    }
     audio.tick(5); touch();
     if (did === 'swapped') ui.fold = { board: before, slot, t: 0 };
-    if (game.unfit) return say(`from a frame of another shape: ${game.unfit} of its bells had no cell`, UNDO[ui.device]);
+    if (ui.asked === id) { ui.asked = null; if (did === 'opened') return say('it is off the shelf', UNDO[ui.device]); }
     if (did === 'swapped') say('the frame and the shelf changed places', UNDO[ui.device]);
     if (did === 'replaced') say('this took the place of the board on the frame', UNDO[ui.device]);
   },
