@@ -10,7 +10,8 @@ You own correctness, speed of iteration, and tools.
 | `src/art.js`, `shaft.js`, `font.js`, `color.js` | Procedural sprites, the shaft, pixel font, OKLCH. |
 | `src/audio.js`, `input.js` | Synth; devices to verbs. |
 | `src/touch.js` | Buttons for phones. Layout changes apply only under `(pointer: coarse)`. |
-| `data/*.json` | Parts and strata. Meant to be opened and edited. |
+| `src/valley.js` | The view from above, for choosing a frame. |
+| `data/*.json` | Parts, and a file of strata for each shaft. Meant to be opened and edited. |
 | `tools/` | Dev server, solver, progression prover. |
 
 ## Facts worth knowing
@@ -24,6 +25,14 @@ You own correctness, speed of iteration, and tools.
 - Results are exact BigInts. Only `show()` rounds.
 - `flights` is capped for drawing and never affects results.
 - `window.tocsin` exposes the live game. `tocsin.reset()` clears the save.
+
+## More than one shaft
+- `main.js` holds a `Game` for each shaft, and `game`, `shaft` and `here` say which is in play. `enter(i)` swaps them. Saves: `tocsin.save` (the first, as
+  ever), `tocsin.save.shaft2`, and `tocsin.save.at` for where the player is, which is absent until they first go anywhere.
+- `have.dumb` lists the frame's own bells. `game.board` never contains them: use `game.full(board)` to sound, draw or cast it, and `game.free` to ask
+  whether a cell can be filled. Cast bells do contain them, so `game.makes(id)` compares.
+- `node tools/prove.mjs 2.5 2` proves the second shaft into `tests/proofs-2.json`. `repeat.mjs` and `worth.mjs` know only the first.
+- The harness saves `{ storage }`, everything the page keeps, and can resume from that or from one shaft's save.
 
 ## Playing it from the shell
 `tools/harness/play` runs the real page in a hidden Edge or Chrome with its own profile, and freezes it between commands by

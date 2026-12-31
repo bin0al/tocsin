@@ -36,6 +36,20 @@ colour anywhere), crown (6), other (hears the opposite cell; secret).
   a unison, and gives `other`.
 - **The ending.** The frame is one cell of a larger frame. You have been a bell the whole time.
 
+## The second shaft (`data/shaft2.json`)
+One of the six frames around the first, open once the first has been to the bottom. One shape throughout: 37 cells, of which 18 already hold *dumb*
+bells, along the three axes. They leave the middle cell and six rooms of three. A dumb bell has no mouth and cannot be moved.
+- **The question it asks:** how do you get out of a room? A dumb bell swallows sound, but it rings, so it calls kin of its colour in any
+  room. The walls are the way through. This is not a new rule: it is a bell with no mouths. Never say so on screen.
+- **Why this shape:** of 33 wall patterns tried, it had the widest gap between searches with kin and without (`need` between them at every
+  find past the first). `other` hears across the middle too, and is there for whoever found it, but no proof uses it.
+- It starts with everything but crown, and an empty shelf. Bells do not travel between shafts: one from the first would end it.
+- **Two layers, never three.** With three, one board cast into itself cleared the rest (playtest 15). Depth comes from hanging more cast bells instead.
+- The last find removes the dumb bells. A cast made before that can no longer be made, so the usual question protects it.
+- Its fiction: a tower that stopped its own bells in one night.
+- Each further frame gets one shape and one bell it cannot do without. Test it the same way before drawing anything: long searches without
+  the bell must stay below what a short search with it clears.
+
 ## The fiction
 A valley, a shaft, a belfry. Two voices annotate each stratum. The *ringers* think the bells keep something settled.
 The *survey* thinks the bells are how it hears. Every line must be equally true under both; if one voice is simply
@@ -60,6 +74,9 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
 - Raising a need never takes anything back: `reached` is saved, and a test holds every late depth to what it gave before.
 
 ## Open questions
+- **In the first shaft, no find needs an advanced bell.** The second is the answer to that. Travis reached 1e5246 with reed, fork, yoke and slow around his casts, and was disappointed that nothing else
+  could contribute (playtest 14). On an open frame plain bells can route anything. A board of casts is worth (sum of sounds striking each
+  cast) powers, so kin's gain there is real (9 to 11 or 12) but hidden behind a plateau and never asked for.
 - The twin's second ring used to follow its first into a spent bell, so it had no job once casts existed (playtests 8 and 9).
   It now leaves by a second mouth. The question it asks: which sound comes first, and where should each go? It can part a
   cast bell's early sound from its late one. Boards with it beat boards without it 72 to 75% of the time after strata 7, 8

@@ -6,5 +6,6 @@
   { "id": "twin",  "mouths": [0], "twice": true, "then": [1] },
   { "id": "kin",   "mouths": [0, 1], "link": "kin" },
   { "id": "crown", "mouths": [0, 1, 2, 3, 4, 5] },
-  { "id": "other", "mouths": [0, 1, 5], "link": "other" }
+  { "id": "other", "mouths": [0, 1, 5], "link": "other" },
+  { "id": "dumb",  "mouths": [] }
 ]

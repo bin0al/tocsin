@@ -27,12 +27,12 @@ export function listen(canvas, toGame, on) {
     KeyA: () => on.nudge(-1, 0), KeyD: () => on.nudge(1, 0), KeyW: () => on.nudge(0, -1), KeyS: () => on.nudge(0, 1),
     Space: () => on.strike(), Enter: () => on.act(), KeyE: () => on.act(), KeyQ: () => on.turn(-1), KeyR: () => on.turn(1),
     KeyX: () => on.lift(), Delete: () => on.lift(), Backspace: () => on.lift(), KeyH: () => on.hammer(),
-    KeyC: () => on.cast(), KeyV: () => on.unfold(), KeyN: () => on.clear(), KeyM: () => on.mute(),
+    KeyC: () => on.cast(), KeyV: () => on.unfold(), KeyN: () => on.clear(), KeyM: () => on.mute(), KeyF: () => on.frames(), Escape: () => on.leave(),
     Tab: (e) => on.cycle(e.shiftKey ? -1 : 1), Comma: () => on.scrub(-1), Period: () => on.scrub(1),
     KeyZ: (e) => (e.shiftKey ? on.redo() : on.undo()), KeyY: () => on.redo(),
     BracketLeft: () => on.strata(-1), BracketRight: () => on.strata(1),
   };
-  const once = new Set(['Space', 'KeyC', 'KeyV', 'KeyN', 'KeyM', 'Enter', 'KeyE']);
+  const once = new Set(['Space', 'KeyC', 'KeyV', 'KeyN', 'KeyM', 'KeyF', 'Enter', 'KeyE']);
   addEventListener('keydown', (e) => {
     const digit = /^Digit([1-9])$/.exec(e.code);
     if (e.altKey || e.metaKey || (e.ctrlKey && !['KeyZ', 'KeyY'].includes(e.code))) return;
@@ -45,7 +45,7 @@ export function listen(canvas, toGame, on) {
   });
 
   // Gamepad: called once per frame.
-  const held = {}, press = { 0: 'act', 1: 'lift', 2: 'hammer', 3: 'strike', 8: 'undo', 9: 'cast', 11: 'unfold' };
+  const held = {}, press = { 0: 'act', 1: 'lift', 2: 'hammer', 3: 'strike', 8: 'undo', 9: 'cast', 10: 'frames', 11: 'unfold' };
   let stickAt = 0, padAt = 0, rAt = 0;
   return function poll(now) {
     const pad = [...(navigator.getGamepads?.() || [])].find((p) => p && p.mapping === 'standard');

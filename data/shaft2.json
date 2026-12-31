@@ -1,0 +1,28 @@
+{
+  "start": { "parts": ["reed", "fork", "yoke", "slow", "twin", "kin"], "radius": 3, "gone": [], "slots": 0, "nest": 0, "hang": 0,
+    "dumb": ["1,0", "2,0", "3,0", "1,-1", "2,-2", "3,-3", "0,-1", "0,-2", "0,-3", "-1,0", "-2,0", "-3,0", "-1,1", "-2,2", "-3,3", "0,1", "0,2", "0,3"] },
+  "answerFrom": 0,
+  "strata": [
+    { "at": "25", "gift": { "part": "crown" }, "rock": "slate",
+      "ringers": "They took the tongues out of theirs. They still go up and pull.",
+      "survey": "Second shaft. Eighteen bells are fixed and have no clappers. Fresh rope wear." },
+    { "at": "400", "gift": { "slots": 1, "nest": 1, "hang": 1 }, "rock": "slate",
+      "ringers": "A bell with no tongue hears as well as any other.",
+      "survey": "Struck a stopped bell. No tone at all. The needle moved in the next room." },
+    { "at": "30000", "gift": { "slots": 2, "hang": 2 }, "rock": "felt",
+      "ringers": "We asked what they were keeping quiet. They put a hand over our mouths, kindly.",
+      "survey": "Nobody speaks near the frame. One of them offered me felt for my boots." },
+    { "at": "1e7", "gift": { "nest": 2, "slots": 3 }, "rock": "felt",
+      "ringers": "Each room thinks it is the only one ringing.",
+      "survey": "Six chambers, no doors. The same chisel marks in all six, from the same hand." },
+    { "at": "1e16", "gift": { "hang": 3 }, "rock": "salt",
+      "ringers": "My sister married into this tower. We ring at the same hour, so that is all right.",
+      "survey": "Both shafts answer inside the same second. No cable was ever laid between them." },
+    { "at": "1e35", "gift": { "slots": 4, "hang": 4 }, "rock": "verdigris",
+      "ringers": "They were not afraid of the noise. They were afraid of being the last to make it.",
+      "survey": "The stopping was done from inside, in one night. The log after it is calmer." },
+    { "at": "1e50", "gift": { "dumb": [] }, "rock": "verdigris",
+      "ringers": "We gave them back their tongues, and nobody pulled, and they rang.",
+      "survey": "Clappers refitted, ropes off. The recording begins before the first stroke." }
+  ]
+}

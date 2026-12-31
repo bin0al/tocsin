@@ -54,12 +54,14 @@ const CLOCK = `(() => {
 })()`;
 // Keeps the board behind every strike, so tools/credit.mjs can ask afterwards what each bell did for it.
 const WATCH = `(() => {
-  const g = tocsin.game, strike = g.strike.bind(g); window.__strikes = [];
-  g.strike = () => { const { board, pool } = g.dump(), r = strike(); __strikes.push({ total: r.sim.total.toString(), before: r.before, after: r.after, board, pool }); return r; };
+  const type = Object.getPrototypeOf(tocsin.game), strike = type.strike; window.__strikes = [];
+  type.strike = function () { const { pool } = this.dump(), board = this.full(this.board), r = strike.call(this); __strikes.push({ shaft: tocsin.here + 1, total: r.sim.total.toString(), before: r.before, after: r.after, board, pool }); return r; };
 })()`;
+// A save is one shaft's, or { storage } with everything the page keeps. Written once, or it would undo what the page saves later.
+const kept = (text) => { const { storage = { 'tocsin.save': text } } = JSON.parse(text); return `if (!sessionStorage.kept) { sessionStorage.kept = 1; for (const [k, v] of Object.entries(${JSON.stringify(storage)})) localStorage.setItem(k, v); }`; };
 const STATE = `(() => {
   const { game: g, ui } = tocsin;
-  return { frame: Math.round(performance.now() * 60 / 1000), reached: g.reached, best: g.best.toString(), wouldScore: g.sim.total.toString(), have: g.have,
+  return { shaft: tocsin.here + 1, choosing: ui.valley ? ui.valley.pick : null, frame: Math.round(performance.now() * 60 / 1000), reached: g.reached, best: g.best.toString(), wouldScore: g.sim.total.toString(), have: g.have,
     board: g.board, shelf: g.shelf, secret: g.secret, device: ui.device, cursor: ui.cur, holding: ui.sel, facing: ui.rot,
     playing: !!ui.play, showing: ui.picked >= 0 ? ui.picked : ui.lore?.i ?? null, ending: !!ui.outro };
 })()`;
@@ -117,7 +119,7 @@ async function daemon() {
     for (const d of ['Page', 'Runtime', 'Log']) await cdp(d + '.enable');
     await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     await cdp('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
-    if (existsSync(RESUME)) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('tocsin.save', ${JSON.stringify(readFileSync(RESUME, 'utf8'))})` });
+    if (existsSync(RESUME)) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: kept(readFileSync(RESUME, 'utf8')) });
     await cdp('Page.navigate', { url: `http://127.0.0.1:${port}/` });
     await until('the game', () => run('!!window.tocsin'));
     await run(WATCH);
@@ -151,7 +153,7 @@ async function daemon() {
     const note = async (steps) => {
       appendFileSync(LOG, JSON.stringify({ steps, ...(await run(STATE)) }) + '\n');
       for (const s of await run('__strikes.splice(0)')) appendFileSync(STRIKES, JSON.stringify(s) + '\n');
-      writeFileSync(SAVE, await run('JSON.stringify(tocsin.game.dump())'));
+      writeFileSync(SAVE, await run(`JSON.stringify({ storage: Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.startsWith('tocsin.')).concat([['tocsin.save', JSON.stringify(tocsin.games[0].dump())]])) })`));
     };
     const act = {
       async do(steps) {

@@ -2,6 +2,86 @@
 Newest first. His words, then our reading of them, kept separate. Entries marked *agent* are the `blind-playtester`, not a
 person: evidence about what is clear on screen, never about fun, feel, sound or difficulty.
 
+## 15. The second shaft, two testers (*agent*)
+**Date, build:** 2026-12-31, uncommitted work after 0c0e7f1, from a finished first shaft, with `docs/briefs/after-the-ending.md` as the only briefing
+**Reached:** both the bottom, 8 of 8, in 13 strikes each. h 1.90e84, i 2.96e115
+**They said:**
+- Both found the way in at once, read the walls as six closed rooms, and worked out alone that a dumb bell wakes kin of its colour.
+  h: "the key to the whole frame". i: "Pointing at a disc lights the cells of its colour, which is what gave me the way across."
+- Both expected a kin to repeat a cast bell's loudness, and it rang at 4. The sums explained it to both.
+- h missed that a cast had been refused ("layers if cast now: 2 of 1" reads "like a statistic, not a 'no'") and undid 18 steps.
+- i: "From 1.97e12 on I solved nothing new. I rebuilt the same nine-bell board three times." h: the last score "went to the bottom without stopping".
+- i pressed strike after leaving the view from above and nothing happened. Both clicked silent frames to learn they do not open.
+
+**Checked** (`credit.mjs`): swapping kin for plain bells takes h's last board down 84 powers of ten and i's down 115. Slow gave h 20. i used no slow, twin or yoke.
+
+**We think:**
+- The place does ask for its bell, and the asking is legible. That was the open question from playtest 14.
+- The third layer undid the end: one board cast into itself clears everything after it. The first shaft can afford that, this one cannot.
+
+**So we did:** seven finds and never more than two layers. The late gifts are a third and fourth cast bell on the frame. Needs 25, 400, 3e4, 1e7, 1e16,
+1e35, 1e50. A refusal now begins "cannot cast" or "cannot hang" and stays 6 s. The view no longer opens over a strike after the last find.
+Silent frames say "silent, for now". Left alone: kin and the size of a cast bell, since the sums teach it.
+- Share of single tries that clear the last two (60 short searches, 24 long): find 6, 22% and 88%; find 7, 20% and 92%. The testers built like
+  the long ones. Without kin the best long search came to 1e14 with three cast bells and 1e17 with four.
+- Nobody has played the new last two finds.
+
+**Watch for:** whether finds 6 and 7 are a puzzle or a wall; whether he expects a kin to repeat a cast bell.
+
+## 14. Down again, on one method
+**Date, build:** 2026-12-31, 0c0e7f1, a fresh start ("just to get myself out of that slight hole")
+**Reached:** the ending, a second time. Two screenshots, read back bell by bell; both scores match his shelf exactly
+**He said:**
+- He won with "the basic method I essentially just iterated on to win, utilizing no advanced bells beyond casted bells".
+- Afterwards he tried for a better first-layer bell with kin and other, "and couldn't get anywhere near my best without them".
+- "I only got simultaneous hits with both the kin trigger and other projectiles twice; Otherwise, I largely seemed to end up using it
+  just to go across the frame past blocked paths, and ultimately just wasted space." "Am I missing anything major as far as strategy?"
+
+**Checked** (whole frame, one layer, 5 searches of 8 s a set; best found):
+- His method: hammer in a corner, every bell speaking east and south-west (yokes, reeds on the edge). 1,777,639 in 13 ticks, 24 merges,
+  nothing wasted. On the 19 cells the same pattern gives 6,889, which is the "6800k" of playtest 13.
+- His kin board: 12,473 in 15 ticks, 12 merges, 10 sounds landing on spent bells, and no growth from tick 9 to 11.
+- Basic parts 28M; with kin 4M (it finds less, and no swap of one to three kin into the 28M board helps); crown 36M; other 77M; twin 259M;
+  everything 202M, with one kin in it. The better boards make fewer merges (17) in a longer line (20 ticks).
+- With his 1.77M bell to hang, 10 searches a set, median log10: basic 45, kin 46 (short); 60 and 66 (long). The spread is wide.
+- `repeat.mjs` held to the four basic bells: the patient player clears 23, 15, 10, 20, 5% of finds 10 to 14, against 83, 83, 73, 93, 68%.
+
+**We think:**
+- He is right about kin at one layer: it has no job there. Its caller must already have rung, so it moves sound without growing it.
+  Its job is one more sound at a cast bell, where a sound is a power.
+- The corner pattern fits any frame without thought, so new frames did not push him off it. The searches say basic bells alone should
+  mostly fail, and he passed. Either he builds better than the short search, or the pattern casts better than its score. Not measured.
+- We told him in playtest 13 that 6,800 was as good as careful work gets. True of short searches with no eye for twin: long ones reach 137,000.
+
+**So we did:** answered the strategy question, in principles and without a layout. Changed nothing.
+
+**Asked whether one method to the end was satisfying, he said** (with a third screenshot, his board for layer 2 and up):
+- "It was satisfying, in a certain sense; What was disappointing wasn't that the basic method was able to be refined. Rather, it was
+  that despite trying, I ultimately had trouble making kin bells (Or really, any other advanced bells) contribute significantly."
+- The corner pattern was only his first layer. This other board was every layer above, "repeated several times": 5.68e582 in the cast,
+  1.88e5246 on the frame.
+- "Clever use of kin bells could have potentially saved some space, and allowed me to get a couple more simultaneous hits on the other
+  casted bells. It just didn't end up being necessary, and the times I had tried ... they hadn't helped."
+
+**Checked:** his board, with a stand-in for the cast bell (its total from the shelf, its two outlets from the picture), gives 1e5245.
+- Four cast bells in a line, struck by 1, 5, 1 and 2 sounds. Each adds as many powers as it is struck by, so the board is a ninth power.
+  Forks and four slows bring the five together, on 18 bells with 15 cells empty. So saving space is worth nothing up here.
+- No edit of up to four bells raises the nine, whatever bells are allowed (beam of 60). Longer searches from his board, 8 a set, median and
+  best powers: basic 9, 11; twin 9, 11; other 10, 10; crown 11, 11; kin 11, 12; everything 11, 12.
+- Letting a cast bell hear like a kin or an other (tried outside the game) added nothing clear.
+- With the middle row swallowing sound, one layer (7 searches each, median log10): basic 3.2, twin 3.2, crown 3.4, kin 4.7, other 5.5.
+  On the open frame: 6.0, 6.2, 6.0, 5.5, 6.3. A test with few bells allowed was flawed (searches stuck on silent boards): no evidence.
+
+**We think:**
+- He is right twice. Kin does its best work as extra hits on a cast bell, and nothing asked for it: he passed 1e900 by 4,300 powers.
+- It "hadn't helped" because the gain is behind a wide plateau. A whole number of powers changes only when a whole new route arrives on time.
+- The advanced bells are not weak. An open frame lets sound go anywhere, so nothing needs what only they can do. Raising the needs would
+  stop others first and still not ask for kin. The place itself has to ask.
+
+**So we did:** he said to build it. The second shaft: walls everywhere, and every find past the first out of
+reach without kin (4 long searches each). Find 3 was the narrow one, eased from 1e6 to 30,000. Its end was reworked in playtest 15.
+**Watch for:** whether he can say, of a board there, what the kin in it was for.
+
 ## 13. The new frame, felt as a loss
 **Date, build:** 2026-12-31, f0235d4, the same run as 12
 **Reached:** find 9, on the core and rim

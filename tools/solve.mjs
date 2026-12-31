@@ -5,7 +5,7 @@
 import { Worker, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { readFileSync } from 'node:fs';
-import { cells, holds, key } from '../src/hex.js';
+import { cells, holds, key, walled } from '../src/hex.js';
 import { simulate, respond, LOG } from '../src/sim.js';
 
 export const SCORES = {
@@ -19,11 +19,11 @@ const random = (seed) => {
 };
 const hung = (b, parts) => { let n = 0; for (const k in b.bells) if (parts[b.bells[k].part].response) n++; return n; };
 
-export function anneal({ radius, gone = [], parts, ids, hang = 0, seed, score, ms }) {
-  const spots = cells(radius, gone), rnd = random(seed), pick = (a) => a[Math.floor(rnd() * a.length)];
+export function anneal({ radius, gone = [], dumb = [], parts, ids, hang = 0, seed, score, ms }) {
+  const spots = cells(radius, gone).filter((c) => !dumb.includes(key(...c))), rnd = random(seed), pick = (a) => a[Math.floor(rnd() * a.length)];
   const casts = ids.filter((i) => parts[i].response), plain = ids.filter((i) => !parts[i].response);
   const choose = () => pick(casts.length && rnd() < 0.3 ? casts : plain);
-  const val = (b) => (hung(b, parts) > hang ? -1e9 : Math.max(-5, score(simulate(b, parts, { math: LOG, record: false }))));
+  const val = (b) => (hung(b, parts) > hang ? -1e9 : Math.max(-5, score(simulate(walled(b, dumb), parts, { math: LOG, record: false }))));
   const heat = Math.max(0.5, ...casts.map((c) => parts[c].response.total * 0.35));
   const end = Date.now() + ms, rounds = 3;
   let best = null, bestV = -1e9, iters = 0;
@@ -52,23 +52,23 @@ export function anneal({ radius, gone = [], parts, ids, hang = 0, seed, score, m
 }
 
 // A player who edits at random and keeps anything that is no worse.
-export function fumble({ radius, gone = [], parts, ids, hang = 0, seed, score, steps }) {
-  const spots = cells(radius, gone), rnd = random(seed), pick = (a) => a[Math.floor(rnd() * a.length)];
+export function fumble({ radius, gone = [], dumb = [], parts, ids, hang = 0, seed, score, steps }) {
+  const spots = cells(radius, gone).filter((c) => !dumb.includes(key(...c))), rnd = random(seed), pick = (a) => a[Math.floor(rnd() * a.length)];
   let board = { radius, hammer: holds(0, 0, { radius, gone }) ? [0, 0] : spots[0], bells: {} }, value = -Infinity;
   for (let i = 0; i < steps; i++) {
     const k = key(...pick(spots)), old = board.bells[k], x = rnd();
     const bells = { ...board.bells, [k]: old && x < 0.5 ? { ...old, rot: Math.floor(rnd() * 6) } : { part: pick(ids), rot: Math.floor(rnd() * 6) } };
     const next = { radius, hammer: x > 0.96 ? pick(spots) : board.hammer, bells };
     if (hung(next, parts) > hang) continue;
-    const v = score(simulate(next, parts, { math: LOG, record: false }));
+    const v = score(simulate(walled(next, dumb), parts, { math: LOG, record: false }));
     if (v >= value) { board = next; value = v; }
   }
   return { board, value };
 }
 
 // What a player holds once n strata are broken.
-const script = JSON.parse(readFileSync(new URL('../data/strata.json', import.meta.url)));
-export const haveAt = (n) => {
+export const SHAFTS = ['strata', 'shaft2'].map((f) => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url))));
+export const haveAt = (n, script = SHAFTS[0]) => {
   const have = { ...script.start, parts: [...script.start.parts] };
   for (const { gift: { part, ...rest } } of script.strata.slice(0, n)) { if (part) have.parts.push(part); Object.assign(have, rest); }
   return have;

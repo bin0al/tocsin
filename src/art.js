@@ -22,6 +22,7 @@ const ramp = (n, f) => Array.from({ length: n }, (_, i) => rgb(...f(i / (n - 1))
 const METAL = {
   bronze: ramp(7, (t) => [0.2 + t * 0.6, 0.03 + 0.07 * Math.sin(t * 2.6), 50 + t * 32]),
   iron: ramp(7, (t) => [0.19 + t * 0.5, 0.03, 290 - t * 50]),
+  dumb: ramp(7, (t) => [0.19 + t * 0.34, 0.03, 165 + t * 10]),
   silent: ramp(7, (t) => [0.17 + t * 0.2, 0.022, 320 - t * 40]),
 };
 
@@ -33,7 +34,7 @@ export function bell(part, rot, { size = 1, state = 'bronze', hue = null, used =
   const k = [part.id, rot, size, state, part.link === 'kin' ? hue : '', used].join('|');
   return cached(k, () => {
     const N = Math.ceil(37 * size) | 1, c = (N - 1) / 2, R = 8.6;
-    const metal = METAL[state === 'silent' ? 'silent' : part.cast ? 'iron' : 'bronze'];
+    const metal = METAL[state === 'silent' ? 'silent' : part.cast ? 'iron' : part.id === 'dumb' ? 'dumb' : 'bronze'];
     // A twin has two mouths and only ever one open. The shut one is a short plain stub until its turn comes.
     const turned = part.then && used > 0, open = turned ? part.then : part.mouths, shut = part.then ? (turned ? part.mouths : part.then) : [];
     const mouths = [...open.map((m) => [...UNIT[(m + rot) % 6], true]), ...shut.map((m) => [...UNIT[(m + rot) % 6], false])];
@@ -59,6 +60,7 @@ export function bell(part, rot, { size = 1, state = 'bronze', hue = null, used =
       if (pip) { const p = pip(x, y); if (p) return state === 'silent' ? metal[3] : p; }
       if (part.link === 'kin' && r < 3.4) return r < 2.4 ? (state === 'silent' ? metal[4] : kin) : metal[0];
       if (part.link === 'other' && r < 5) return (x * 0.5 + y * 0.87 > 0) ? metal[6] : metal[0];
+      if (part.id === 'dumb' && Math.abs(y) < 1.4 && Math.abs(x) < 5.6) return metal[Math.abs(y) < 0.6 ? 0 : 2]; // stopped: a bar across it
       if (part.lag && r < 5.2 && r > 3.2) return metal[0];
       if (part.lag && r <= 1.6) return metal[1];
       if (part.twice && ((r < 6.6 && r > 5.4) || (!used && r < 3 && r > 1.6))) return metal[1];
@@ -74,7 +76,7 @@ function castPips(board, rot) {
   const list = cells(board.radius).map(([q, r]) => {
     const [x, y] = px(q, r), a = (-rot * Math.PI) / 3, X = (x / CW) * step, Y = (y / CW) * step;
     const b = board.bells[q + ',' + r];
-    const tone = !b ? rgb(0.16, 0.02, 290) : b.part[0] === '#' ? rgb(0.86, 0.05, 240) : rgb(0.74, 0.1, 78);
+    const tone = !b ? rgb(0.16, 0.02, 290) : b.part[0] === '#' ? rgb(0.86, 0.05, 240) : b.part === 'dumb' ? rgb(0.36, 0.03, 170) : rgb(0.74, 0.1, 78);
     return [X * Math.cos(a) - Y * Math.sin(a), X * Math.sin(a) + Y * Math.cos(a), tone];
   });
   const s = board.radius === 1 ? 1.3 : 0.75;

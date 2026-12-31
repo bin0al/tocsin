@@ -5,7 +5,8 @@ import { UI, css, hueOf } from './color.js';
 import { bell, drawBeads, cellSprite, glowSprite, hammerSprite, hexPath, hexCorners, layers, px, hot, UNIT, CW, CH } from './art.js';
 import { text, width, wrap } from './font.js';
 import { log10, show, forms } from './num.js';
-import { Shaft, X as SX, W as SW, TOP, BAND } from './shaft.js';
+import { Shaft, X as SX, W as SW, TOP } from './shaft.js';
+import { Valley, drawSign } from './valley.js';
 import { listen } from './input.js';
 import { coarse, buttons, BAR } from './touch.js';
 import * as audio from './audio.js';
@@ -25,20 +26,43 @@ const fit = () => {
 addEventListener('resize', fit); coarse.addEventListener('change', fit); fit();
 
 const load = (f) => fetch(new URL('../data/' + f, import.meta.url)).then((r) => r.json());
-const [partList, script] = await Promise.all([load('parts.json'), load('strata.json')]);
-let saved = null;
-if (!new URLSearchParams(location.search).has('fresh')) try { saved = JSON.parse(localStorage.getItem(SAVE)); if (saved && saved.rules !== RULES) localStorage.setItem(SAVE + '.v' + saved.v + (saved.rules ? 'r' + saved.rules : ''), JSON.stringify(saved)); } catch { /* unreadable save: start again */ }
-const game = new Game(partList, script, saved);
-const shaft = new Shaft(game);
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(game.dump())); } catch { /* storage unavailable */ } };
+const [partList, ...scripts] = await Promise.all(['parts.json', 'strata.json', 'shaft2.json'].map(load));
+// Each shaft keeps its own save. The first has the key it always had.
+const fresh = new URLSearchParams(location.search).has('fresh'), keyFor = (i) => SAVE + (i ? '.shaft' + (i + 1) : '');
+const stored = (k) => { try { return fresh ? null : localStorage.getItem(k); } catch { return null; } };
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
+function dig(i) {
+  let saved = null;
+  try { saved = JSON.parse(stored(keyFor(i))); } catch { /* unreadable save: start again */ }
+  if (saved && saved.rules !== RULES) store(keyFor(i) + '.v' + saved.v + (saved.rules ? 'r' + saved.rules : ''), JSON.stringify(saved));
+  return new Game(partList, scripts[i], saved);
+}
+// The further shafts open once the first has been to the bottom. What was found in secret up there is known down here too.
+const carry = () => { const { secret } = scripts[0]; if (games[0].secret && !scripts[1].start.parts.includes(secret.part)) scripts[1].start.parts.push(secret.part); };
+const games = [dig(0)];
+carry(); games.push(dig(1));
+const further = () => games[0].reached === games[0].strata.length;
+let been = stored(SAVE + '.at'), here = further() && been === '1' ? 1 : 0;
+let game = games[here], shaft = new Shaft(game);
+const save = () => store(keyFor(here), JSON.stringify(game.dump()));
 
 const ui = {
   time: 0, device: coarse.matches ? 'touch' : 'mouse', cur: [...game.board.hammer], mouse: [0, 0], sel: 0, rot: 0, drag: null, scrub: null, scrubbing: false,
   play: null, reply: null, fold: null, outro: null, shake: [-1, 0], picked: -1, lore: null, muted: false,
-  reached: game.reached, best: Math.max(shaft.depth(log10(game.best)), game.reached * BAND), next: false, // what was won stays lit, whatever it asks for now
+  reached: game.reached, best: Math.max(shaft.depth(log10(game.best)), game.reached * shaft.band), next: false, // what was won stays lit, whatever it asks for now
   fall: null, shown: null, idle: 0,
-  balk: [null, 0], say: ['', 0], peek: [-1, 0],
+  balk: [null, 0], say: ['', 0], peek: [-1, 0], valley: null, after: 0,
 };
+const SIGN = { x: 24, y: 334 }, onSign = (x, y) => further() && x > 8 && x < 100 && y > 318 && y < 350;
+function enter(i) {
+  save(); here = i; carry(); game = games[i]; game.refresh(); shaft = new Shaft(game); store(SAVE + '.at', been = String(i));
+  Object.assign(ui, {
+    cur: [...game.board.hammer], sel: 0, rot: 0, drag: null, scrub: null, scrubbing: false, over: null, play: null, reply: null, fold: null, shake: [-1, 0], picked: -1, lore: null,
+    reached: game.reached, best: Math.max(shaft.depth(log10(game.best)), game.reached * shaft.band), next: false, fall: null, shown: null, idle: 0, balk: [null, 0], say: ['', 0], peek: [-1, 0], after: 0,
+  });
+}
+// Going up to look before the last find has been answered brings the answer with it, once.
+const lookUp = (peal = ui.after > 0) => { ui.after = 0; ui.valley = new Valley(games, here, { mid: [BX, BY], size: [VW, VH], peal }); ui.drag = null; ui.scrubbing = false; };
 
 // --- what can be held
 const items = () => [...game.have.parts.map((id) => ({ id })), ...Array.from({ length: game.shelf.length }, (_, slot) => ({ slot, id: game.shelf[slot] }))];
@@ -64,14 +88,14 @@ const meterAt = (x, y) => (Math.abs(y - METER.y) > 9 || !game.have.slots ? null 
 // A limit names itself in the same words whether it is pointed at or has just refused something.
 const limit = {
   hang: () => `cast bells on the frame: ${game.hung()} of ${game.have.hang}`,
-  nest: () => `layers if cast now: ${depth()} of ${game.have.nest}`,
+  nest: () => (depth() > game.have.nest ? `it would be ${depth()} layers deep, and the limit is ${game.have.nest}` : `layers if cast now: ${depth()} of ${game.have.nest}`),
   shelf: () => `cast bells on the shelf: ${game.shelf.filter(Boolean).length} of ${game.have.slots}`,
 };
 const SWAP = { mouse: 'right click one to swap', touch: 'hold one to swap', keys: 'choose one, v swap', pad: 'choose one, press right stick to swap' };
 const AGAIN = { mouse: 'right click', touch: 'hold', keys: 'press v', pad: 'press right stick' };
 const UNDO = { mouse: 'z undo', touch: 'undo', keys: 'z undo', pad: 'back undo' };
 const say = (...parts) => { ui.say = [parts.filter(Boolean).join('    '), 4]; ui.asked = null; };
-const refuse = (what, slot, how) => { ui.shake = [slot, 0.3]; ui.balk = [what, 0.6]; say(limit[what](), how); audio.thud(); };
+const refuse = (what, slot, how) => { ui.shake = [slot, 0.3]; ui.balk = [what, 0.6]; say(`${what === 'hang' ? 'cannot hang' : 'cannot cast'}: ${limit[what]()}`, how); ui.say[1] = 6; audio.thud(); };
 const depth = () => (Object.keys(game.board.bells).length ? game.nestOf(game.board) : 0);
 const hammerXY = () => { const [x, y] = px(...game.board.hammer); return [BX + x, BY + y - 15]; };
 
@@ -106,8 +130,9 @@ function sound(rings, max) {
   const top = [...rings].sort((a, b) => (a.gain < b.gain ? 1 : -1)).slice(0, 6), lm = Math.max(1, log10(max));
   for (const r of top) {
     const [q, s] = unkey(r.cell), p = pitchOf(q, s), v = (0.22 + 0.5 * (log10(r.gain) / lm)) / Math.sqrt(top.length), pan = px(q, s)[0] / 150;
-    audio.ring(fold12(p), v, pan, 0);
     const part = game.board.bells[r.cell]?.part;
+    if (!part) { audio.answer(fold12(p) + 12, v * 0.5, pan); continue; } // one of the frame's own, with no mouth to speak from
+    audio.ring(fold12(p), v, pan, 0);
     if (game.pool[part]) voice(part).slice(1).forEach((o, i) => audio.ring(fold12(p + o), v * 0.55, pan, (i + 1) * 0.055));
   }
 }
@@ -136,7 +161,7 @@ function settle() {
   game.refresh(); save();
   if (game.moved) { ui.fold = { ...game.moved, t: 0 }; game.moved = null; ui.drag = null; ui.sel = Math.min(ui.sel, items().length - 1); }
   onFrame();
-  if (p.before < game.strata.length && p.after === game.strata.length) ui.outro = { t: -2.5 }; // first, a moment to see what the strike came to
+  if (p.before < game.strata.length && p.after === game.strata.length) if (here) ui.after = said.reduce((s, i) => s + readTime(i), 4); else ui.outro = { t: -2.5 }; // first, a moment to see what the strike came to
 }
 
 // The cursor stays on a cell the frame still has.
@@ -155,6 +180,7 @@ const verbs = {
     const h = hand(), [q, r] = ui.cur;
     if (h.slot !== undefined && !h.id) return verbs.cast(h.slot);
     if (game.at(q, r)) { game.turn(q, r, 1); ui.rot = game.at(q, r).rot; } // the next bell faces like the last one handled
+    else if (!game.free(q, r)) return audio.thud();
     else if (!game.place(q, r, h.id, ui.rot)) return refuse('hang', ui.sel);
     audio.tick(game.at(q, r).rot); touch();
   },
@@ -203,6 +229,8 @@ const verbs = {
   clear() { game.clear(); audio.tick(-7); touch(); },
   undo() { if (game.undo()) { audio.tick(-2); touch(); } },
   redo() { if (game.redo()) { audio.tick(0); touch(); } },
+  frames() { if (!further() || ui.outro) return; if (ui.play) settle(); audio.tick(-5); lookUp(); },
+  leave() {},
   mute() { ui.muted = !ui.muted; audio.mute(ui.muted); },
   scrub(by) { if (ui.play) settle(); ui.scrub = Math.max(0, Math.min(game.sim.ticks, (ui.scrub ?? (by > 0 ? 0 : game.sim.ticks)) + by)); ui.reply = null; },
   strata(by) {
@@ -241,10 +269,11 @@ const verbs = {
       ui.device = device;
       if (c && (!finger || ui.drag)) ui.cur = c;
       if (ui.scrubbing) scrubTo(x);
-      canvas.style.cursor = onHammer || itemUnder(x, y) >= 0 ? 'pointer' : 'default';
+      canvas.style.cursor = onHammer || itemUnder(x, y) >= 0 || onSign(x, y) ? 'pointer' : 'default';
       return;
     }
     if (ui.outro) return;
+    if (kind === 'down' && onSign(x, y)) return verbs.frames();
     const it = itemUnder(x, y), item = items()[it];
     if (kind === 'alt') {
       if (item?.slot !== undefined) verbs.unfold(item.slot);
@@ -274,14 +303,31 @@ const verbs = {
 };
 const itemUnder = (x, y) => items().findIndex((_, i) => { const b = itemAt(i); return x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h; });
 const scrubTo = (x) => { ui.scrub = Math.max(0, Math.min(1, (x - TL.x) / TL.w)) * game.sim.ticks; ui.reply = null; };
-const poll = listen(canvas, (fx, fy) => (turned ? [fy * VW, (1 - fx) * VH] : [fx * VW, fy * VH]), verbs);
-buttons(document.getElementById('touch'), verbs);
+// While the frames are seen from above, every device picks one of them, and nothing reaches the board.
+const above = {
+  any: verbs.any, mute: verbs.mute,
+  act() { audio[ui.valley.go(ui.valley.pick) ? 'tick' : 'thud'](); }, strike: () => above.act(),
+  frames() { ui.valley.go(here); }, leave: () => above.frames(), lift: () => above.frames(), undo: () => above.frames(),
+  steer(x, y) { if (ui.valley.steer(x, y)) audio.tick(2); }, nudge: (x, y) => above.steer(x, y),
+  pointer(kind, x, y, device = 'mouse') {
+    const v = ui.valley, n = v.at(x, y); ui.mouse = [x, y]; ui.device = device;
+    if (kind === 'alt') return above.frames();
+    if (n < 0) return;
+    if (kind !== 'up') v.pick = n;
+    if (kind === 'move') canvas.style.cursor = games[n] ? 'pointer' : 'default';
+    if (kind === 'down') v.held = n;
+    if (kind === 'up' && v.held === n) above.act();
+  },
+};
+const live = Object.fromEntries(Object.keys(verbs).map((k) => [k, (...a) => (ui.valley ? above[k]?.(...a) : verbs[k](...a))]));
+const poll = listen(canvas, (fx, fy) => (turned ? [fy * VW, (1 - fx) * VH] : [fx * VW, fy * VH]), live);
+buttons(document.getElementById('touch'), live);
 
 // --- update
-const lines = (i) => (i === 'secret' ? script.secret : game.strata[i]);
+const lines = (i) => (i === 'secret' ? game.script.secret : game.strata[i]);
 // A new bell is left for the player to work out. A new limit is not a puzzle and cannot be tested against the old
 // one, so it is stated, before and after.
-const count = ({ radius, gone }) => cells(radius, gone).length;
+const count = ({ radius, gone, dumb }) => cells(radius, gone).length - dumb.length;
 const LIMITS = {
   frame: (was, now) => `${now.gone.length ? 'a new frame:' : 'the frame now has'} ${count(now)} cells, up from ${count(was)}`,
   slots: (was, now) => `the shelf now keeps ${now} cast bells, up from ${was}`,
@@ -320,7 +366,7 @@ function update(dt) {
     while (ui.reached < game.reached && log10(ui.shown) >= shaft.logs[ui.reached]) ui.reached++;
     if (p.s > p.times[p.times.length - 1] + 0.7) {
       settle();
-      if (p.before >= script.answerFrom && !ui.outro) ui.reply = { ...p, s: -0.5, i: 0, k: Math.max(1, Math.min(2, 5 / p.times[p.times.length - 1])) };
+      if (p.before >= game.script.answerFrom && !ui.outro) ui.reply = { ...p, s: -0.5, i: 0, k: Math.max(1, Math.min(2, 5 / p.times[p.times.length - 1])) };
     }
   } else if (ui.fall !== null && ui.idle > 1) { ui.fall += -ui.fall * dt * 0.6; if (ui.fall < 2) ui.fall = null; }
   const a = ui.reply;
@@ -333,7 +379,12 @@ function update(dt) {
     }
     if (a.s > a.times[a.times.length - 1] + 1.2) ui.reply = null;
   }
-  if (ui.outro && (ui.outro.t += dt) > 13) ui.outro = null;
+  if (ui.outro && (ui.outro.t += dt) > 13) { ui.outro = null; lookUp(); }
+  if (ui.after > 0 && !ui.valley && !ui.play && ui.idle > 2 && (ui.after -= dt) <= 0) lookUp(true);
+  if (ui.valley) {
+    for (const n of ui.valley.strokes()) for (const p of [0, 7]) audio.answer(p + (n ? 7 : 0), 0.4, n ? 0.3 : -0.1);
+    if (ui.valley.update(dt)) { const { to } = ui.valley; ui.valley = null; if (to !== here) enter(to); }
+  }
 }
 
 // --- drawing
@@ -363,7 +414,7 @@ function drawLink(f, t, idle) {
 }
 
 function drawFrame() {
-  const { board, sim } = game, busy = ui.play || ui.scrub !== null;
+  const { sim } = game, board = game.full(game.board), busy = ui.play || ui.scrub !== null;
   const t = ui.play ? tickAt(ui.play, ui.play.s) : ui.scrub;
   const age = (r) => (ui.play ? ageIn(ui.play, r) : (t - r.tick) * Math.min(1, 40 / Math.max(1, sim.ticks)));
   // Once kin is in hand, the cell under the cursor shows which others share its colour.
@@ -454,7 +505,7 @@ function drawHand() {
   if (ui.drag?.bell) { const b = ui.drag.bell; if (Math.hypot(ui.mouse[0] - ui.drag.x, ui.mouse[1] - ui.drag.y) > 8) sprite(bell(game.parts[b.part], b.rot, { hue: 0 }), ...ui.mouse); return; }
   const near = ui.device !== 'mouse' || (ui.over?.cell && !ui.over.hammer);
   if (!near || ui.drag?.hammer) return;
-  if (!game.at(...ui.cur) && h.id) { ctx.globalAlpha = 0.45; sprite(bell(game.parts[h.id], ui.rot, { state: game.canHang(...ui.cur, h.id) ? 'bronze' : 'silent', hue: hueOf(pitchClass(...ui.cur)) }), x, y); ctx.globalAlpha = 1; }
+  if (!game.at(...ui.cur) && game.free(...ui.cur) && h.id) { ctx.globalAlpha = 0.45; sprite(bell(game.parts[h.id], ui.rot, { state: game.canHang(...ui.cur, h.id) ? 'bronze' : 'silent', hue: hueOf(pitchClass(...ui.cur)) }), x, y); ctx.globalAlpha = 1; }
   ctx.strokeStyle = ui.device === 'mouse' ? UI.dim : UI.bright; hexPath(ctx, x, y, 0.98); ctx.stroke();
 }
 
@@ -559,7 +610,7 @@ function drawReadout() {
   if (rs.length && !ui.play) {
     const s = rs.slice(0, 2).map((r) => {
       const each = r.blows.length <= 4 ? r.blows.map((b) => show(b.sum)).join(' + ') : show(r.sum);
-      const blow = r.n > 1 ? (r.n <= 4 ? `(${each})` : each) + ` \u00d7 ${r.n}` : each, cast = game.parts[game.board.bells[r.cell].part].response;
+      const blow = r.n > 1 ? (r.n <= 4 ? `(${each})` : each) + ` \u00d7 ${r.n}` : each, cast = game.parts[game.board.bells[r.cell]?.part]?.response;
       if (cast) return `${blow} \u00d7 ${show(cast.total)}${r.n > 1 ? '^' + r.n : ''} = ${show(r.gain)}`;
       return r.n > 1 ? `${blow} = ${show(r.loud)}` : blow;
     }).join('    ');
@@ -587,10 +638,10 @@ function drawLore() {
 function drawGiven() {
   const fresh = ui.lore && !ui.play && !ui.outro && ui.time - ui.lore.t < 7, i = ui.picked >= 0 ? ui.picked : fresh ? ui.lore.i : -1;
   if (i === -1) return;
-  const part = i === 'secret' ? script.secret.part : game.strata[i].gift.part, g = i === 'secret' ? {} : game.limits(i), parts = game.have.parts;
+  const part = i === 'secret' ? game.script.secret.part : game.strata[i].gift.part, g = i === 'secret' ? {} : game.limits(i), parts = game.have.parts;
   ctx.save(); ctx.strokeStyle = UI.bright; ctx.globalAlpha = 0.55 + 0.35 * Math.sin(ui.time * 4);
   if (part) { const b = itemAt(parts.indexOf(part)); ctx.strokeRect(b.x - 3.5, b.y + 0.5, b.w - 1, b.h - 2); }
-  if (g.frame) for (const [q, r] of cells(g.frame[1].radius, g.frame[1].gone)) if (!holds(q, r, g.frame[0]) && holds(q, r, game.have)) { hexPath(ctx, ...at(q, r), 0.94); ctx.stroke(); }
+  if (g.frame) for (const [q, r] of cells(g.frame[1].radius, g.frame[1].gone)) if (game.free(q, r) && (!holds(q, r, g.frame[0]) || g.frame[0].dumb.includes(key(q, r)))) { hexPath(ctx, ...at(q, r), 0.94); ctx.stroke(); }
   if (g.slots) for (let s = g.slots[0]; s < g.slots[1]; s++) { const b = itemAt(parts.length + s); hexPath(ctx, b.x + 18, b.y + 19, 0.98); ctx.stroke(); }
   if (g.hang) for (let s = g.hang[0]; s < g.hang[1]; s++) { hexPath(ctx, METER.hang + s * 11, METER.y, 0.36); ctx.stroke(); }
   if (g.nest) { ctx.beginPath(); ctx.arc(METER.nest + 0.5, METER.y + 0.5, g.nest[1] * 2.5 + 2, 0, Math.PI * 2); ctx.stroke(); }
@@ -612,6 +663,8 @@ function drawHints() {
   else if (ui.reached && ui.picked < 0) text(ctx, READ[ui.device], SX, 349, UI.faint);
 }
 
+const LOOK = { mouse: 'frames', touch: 'frames', keys: 'f frames', pad: 'left stick frames' };
+const GO = { mouse: 'click a frame to go there    f back', touch: 'tap a frame to go there', keys: 'arrows choose    e go    f back', pad: 'left stick choose    A go    B back' };
 // The view from further up.
 function drawOutro() {
   if (ui.outro.t < 0) return;
@@ -642,7 +695,9 @@ function frame(now) {
   poll(now / 1000); update(dt);
   ctx.globalAlpha = 1; ctx.fillStyle = UI.void; ctx.fillRect(0, 0, VW, VH);
   shaft.draw(ctx, { falling: ui.fall, best: ui.best, picked: ui.picked, reached: ui.reached, t: ui.time });
-  drawFrame(); drawTray(); drawReadout(); drawLore(); drawGiven(); drawHints();
+  if (!ui.valley || ui.valley.e < 1) { drawFrame(); drawTray(); drawReadout(); drawLore(); drawGiven(); drawHints(); }
+  if (further() && !ui.play) drawSign(ctx, SIGN.x, SIGN.y, { open: games.length, here, fresh: been === null, over: ui.device === 'mouse' && onSign(...ui.mouse), time: ui.time, label: LOOK[ui.device] });
+  if (ui.valley) ui.valley.draw(ctx, GO[ui.device]);
   if (ui.outro) {
     drawOutro();
     const ring = Math.floor((ui.outro.t - 5.6) / 0.7);
@@ -653,4 +708,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // For poking at. tocsin.game is the live state; tocsin.reset() starts over.
-window.tocsin = { game, ui, simulate, verbs, reset() { localStorage.removeItem(SAVE); location.reload(); } };
+window.tocsin = { get game() { return game; }, games, get here() { return here; }, ui, simulate, verbs, reset() { for (const k of [...games.map((_, i) => keyFor(i)), SAVE + '.at']) localStorage.removeItem(k); location.reload(); } };
+if (further() && been === null) { say('there are other frames, and one of them is ringing'); ui.say[1] = 9; }

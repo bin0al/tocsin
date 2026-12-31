@@ -1,5 +1,5 @@
 // Game state: the board, the shelf of cast bells, what the shaft has given, undo, saving. No DOM.
-import { cells, dist, holds, key, unkey } from './hex.js';
+import { cells, dist, holds, key, unkey, walled } from './hex.js';
 import { simulate, respond } from './sim.js';
 import { parseBig } from './num.js';
 
@@ -34,13 +34,13 @@ export class Game {
 
   // --- what the player currently has
   refresh() {
-    const have = { ...this.script.start, parts: [...this.script.start.parts] };
+    const have = { dumb: [], ...this.script.start, parts: [...this.script.start.parts] };
     for (const s of this.strata.slice(0, this.reached)) {
       const { part, ...rest } = s.gift;
       if (part) have.parts.push(part);
       Object.assign(have, rest);
     }
-    if (this.secret) have.parts.push(this.script.secret.part);
+    if (this.secret && this.script.secret) have.parts.push(this.script.secret.part);
     this.have = have;
     while (this.shelf.length < have.slots) this.shelf.push(null);
     // An old save can hold one bell more than the shelf keeps (see reframe). Its place goes when it does.
@@ -49,12 +49,20 @@ export class Game {
     this.view = null;
   }
 
-  fits(board) { return holds(...board.hammer, this.have) && Object.keys(board.bells).every((k) => holds(...unkey(k), this.have)); }
+  // A cell the player can hang a bell in: the frame has it, and has not filled it with one of its own.
+  free(q, r) { return holds(q, r, this.have) && !this.have.dumb.includes(key(q, r)); }
+  full(board) { return walled(board, this.have.dumb); }
+  fits(board) { return holds(...board.hammer, this.have) && Object.keys(board.bells).every((k) => this.free(...unkey(k))); }
+  // Whether this frame could make that bell again: every cell of it, and the frame's own bells just where they were.
+  makes(id) {
+    const own = Object.entries(this.pool[id].bells), dumb = own.filter(([, b]) => b.part === 'dumb').map(([k]) => k);
+    return dumb.length === this.have.dumb.length && own.every(([k, b]) => (b.part === 'dumb' ? this.have.dumb.includes(k) : this.free(...unkey(k)))) && holds(...this.pool[id].hammer, this.have);
+  }
   // The part of a board this frame has cells for.
   trim(board) {
     const [q, r] = board.hammer, near = ([a, b]) => dist(a - q, b - r);
     return {
-      radius: this.have.radius, bells: Object.fromEntries(Object.entries(board.bells).filter(([k]) => holds(...unkey(k), this.have))),
+      radius: this.have.radius, bells: Object.fromEntries(Object.entries(board.bells).filter(([k, b]) => b.part !== 'dumb' && this.free(...unkey(k)))),
       hammer: cells(this.have.radius, this.have.gone).reduce((a, c) => (near(c) < near(a) ? c : a)),
     };
   }
@@ -75,11 +83,12 @@ export class Game {
   limits(i) {
     const had = { ...this.script.start };
     for (const s of this.strata.slice(0, i)) Object.assign(had, s.gift);
-    const { part, radius, gone = had.gone, ...rest } = this.strata[i].gift, shape = radius && { frame: [{ radius: had.radius, gone: had.gone }, { radius, gone }] };
+    const { part, radius, gone, dumb, ...rest } = this.strata[i].gift, was = { radius: had.radius, gone: had.gone, dumb: had.dumb ?? [] };
+    const shape = (radius || dumb) && { frame: [was, { radius: radius ?? was.radius, gone: gone ?? was.gone, dumb: dumb ?? was.dumb }] };
     return { ...shape, ...Object.fromEntries(Object.entries(rest).map(([k, now]) => [k, [had[k], now]])) };
   }
 
-  get sim() { return (this.view ??= simulate(this.board, this.parts)); }
+  get sim() { return (this.view ??= simulate(this.full(this.board), this.parts)); }
 
   // --- editing. Every edit is one undo step; nothing ever costs anything.
   commit(board, shelf = this.shelf) {
@@ -102,7 +111,7 @@ export class Game {
   hung(board = this.board) { return Object.values(board.bells).filter((b) => this.pool[b.part]).length; }
   canHang(q, r, part) { return !this.pool[part] || this.hung() - (this.pool[this.at(q, r)?.part] ? 1 : 0) < this.have.hang; }
   place(q, r, part, rot) {
-    if (!holds(q, r, this.have) || !this.canHang(q, r, part)) return false;
+    if (!this.free(q, r) || !this.canHang(q, r, part)) return false;
     this.commit({ ...this.board, bells: { ...this.board.bells, [key(q, r)]: { part, rot } } });
     return true;
   }
@@ -119,7 +128,7 @@ export class Game {
   }
   move(from, to) {
     const bells = { ...this.board.bells }, a = key(...from), b = key(...to);
-    if (a === b || !bells[a] || !holds(...to, this.have)) return;
+    if (a === b || !bells[a] || !this.free(...to)) return;
     const [x, y] = [bells[a], bells[b]];
     bells[b] = x; if (y) bells[a] = y; else delete bells[a];
     this.commit({ ...this.board, bells });
@@ -131,7 +140,7 @@ export class Game {
 
   // --- casting
   nestOf(board) { return 1 + Math.max(0, ...Object.values(board.bells).map((b) => (this.pool[b.part] ? this.nestOf(this.pool[b.part]) : 0))); }
-  metalOf(board) { return Object.values(board.bells).reduce((n, b) => n + (this.pool[b.part] ? this.metalOf(this.pool[b.part]) : 1), 0); }
+  metalOf(board) { return Object.values(board.bells).reduce((n, b) => n + (this.pool[b.part] ? this.metalOf(this.pool[b.part]) : b.part === 'dumb' ? 0 : 1), 0); }
 
   define(board) {
     const id = '#' + hash(canon(board));
@@ -145,7 +154,7 @@ export class Game {
   canCast() { return this.sim.total > 0n && this.nestOf(this.board) <= this.have.nest; }
   cast(slot) {
     if (this.shelf[slot] || slot >= this.have.slots || !this.canCast()) return null;
-    const id = this.define(this.board), shelf = [...this.shelf];
+    const id = this.define(this.full(this.board)), shelf = [...this.shelf];
     shelf[slot] = id;
     this.commit({ ...this.board, bells: {} }, shelf);
     return id;
@@ -159,15 +168,15 @@ export class Game {
     if (!id) return false;
     const next = this.trim(this.pool[id]), shelf = [...this.shelf];
     const busy = Object.keys(this.board.bells).length > 0 && canon(this.board) !== canon(next), swap = busy && this.canCast();
-    if (!sure && !this.fits(this.pool[id])) {
+    if (!sure && !this.makes(id)) {
       const free = shelf.indexOf(null);
       if (!Object.keys(next.bells).length || (busy && !(swap && free >= 0))) return 'kept';
       if (canon(this.board) === canon(next)) return 'shown';
-      if (busy) shelf[free] = this.define(this.board);
+      if (busy) shelf[free] = this.define(this.full(this.board));
       this.commit(next, shelf);
       return 'shown';
     }
-    shelf[slot] = swap ? this.define(this.board) : null;
+    shelf[slot] = swap ? this.define(this.full(this.board)) : null;
     this.commit(next, shelf); this.refresh();
     return swap ? 'swapped' : busy ? 'replaced' : 'opened';
   }
@@ -176,7 +185,7 @@ export class Game {
   strike() {
     const sim = this.sim;
     const metal = this.metalOf(this.board), before = this.reached;
-    this.struck = this.board;
+    this.struck = this.full(this.board);
     while (this.reached < this.strata.length && sim.total >= this.strata[this.reached].need) this.reached++;
     if (sim.total > this.best) this.best = sim.total;
     this.strata.forEach((s, i) => {
@@ -184,7 +193,7 @@ export class Game {
       const r = (this.records[i] ??= { metal, ticks: sim.ticks });
       r.metal = Math.min(r.metal, metal); r.ticks = Math.min(r.ticks, sim.ticks);
     });
-    const unison = !this.secret && before >= this.script.answerFrom && this.isUnison(sim);
+    const unison = !!this.script.secret && !this.secret && before >= this.script.answerFrom && this.isUnison(sim);
     if (unison) this.secret = true;
     return { sim, before, after: this.reached, unison };
   }

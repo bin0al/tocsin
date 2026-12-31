@@ -27,7 +27,7 @@ Taste profile: `inspo/user-taste.md` (long; the hats already carry what matters)
 ## Commands
 - `npm start` serves http://localhost:8420. Add `?fresh` to ignore the save.
 - `npm test` runs rules and reachability proofs, well under a second.
-- `node tools/prove.mjs` re-proves progression after changing parts or strata (about 15 s; pass 9 for truer ceilings, 45 s).
+- `node tools/prove.mjs` re-proves progression after changing parts or strata (about 15 s; pass 9 for truer ceilings, 45 s). `prove.mjs 2.5 2` does the second shaft.
 - `tools/harness/play start`, `do STEP...`, `state`, `stop` plays the real game from the shell (Bash tool). Used by the
   `blind-playtester` agent; its output in `playtest/` is spoilers and git-ignored.
 - `node tools/worth.mjs "8 twin,kin"` measures what a bell is worth to a player who has broken 8 strata (4 min at `--sec 3 --runs 20`).

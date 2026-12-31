@@ -5,7 +5,8 @@ import { cells } from './hex.js';
 import { text, width } from './font.js';
 import { log10 } from './num.js';
 
-export const X = 492, W = 136, TOP = 14, BAND = 23;
+export const X = 492, W = 136, TOP = 14;
+export const bandOf = (n) => Math.floor(322 / n); // every shaft is as deep on screen, however many finds share it
 const noise = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const smooth = (x, y) => {
   const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
@@ -21,12 +22,15 @@ const ROCK = {
   salt: [215, 0.03, 0.55, (x, y) => (((x + y * 2) % 13 < 1 || (x * 2 - y + 400) % 17 < 1) ? 0.16 : smooth(x / 4, y / 4) * 0.05)],
   hex: [300, 0.05, 0.36, (x, y) => { const r = Math.floor(y / 6), c = ((x + (r % 2) * 5) % 10); return c === 0 || (y % 6 === 0 && c % 5 < 3) ? 0.18 : 0; }],
   ribs: [20, 0.045, 0.3, (x, y) => { const d = Math.abs(x - W / 2); return Math.sin((y + d * d * 0.006) * 0.55) > 0.55 ? 0.24 - d * 0.001 : 0; }],
+  slate: [250, 0.02, 0.36, (x, y) => (smooth(x / 22, y / 1.4) > 0.62 ? 0.09 : 0) + smooth(x / 7, y / 3) * 0.05],
+  felt: [345, 0.022, 0.34, (x, y) => noise(x, y) * 0.09 + smooth(x / 10, y / 10) * 0.06],
+  verdigris: [172, 0.045, 0.42, (x, y) => Math.pow(smooth(x / 6, y / 9), 2) * 0.3 - (smooth(x / 3, y / 14 + 9) > 0.66 ? 0.1 : 0)],
   lip: [80, 0.08, 0.5, (x, y) => { const d = Math.abs(x - W / 2); return Math.sin((y - d * d * 0.004) * 0.4) * 0.12 - d * 0.002; }],
 };
 export class Shaft {
   constructor(game) {
     this.game = game;
-    const n = game.strata.length;
+    const n = game.strata.length, BAND = this.band = bandOf(n);
     this.h = n * BAND + 8;
     const wall = (y) => 12 + Math.round(smooth(7, y / 9) * 7 + smooth(3, y / 3) * 2 + y * 0.03);
     const at = (i, j, d, k) => {
@@ -49,20 +53,20 @@ export class Shaft {
     if (lg < 0) return 0;
     let prev = 0;
     for (let i = 0; i < this.logs.length; i++) {
-      if (lg < this.logs[i]) return (i + (lg - prev) / (this.logs[i] - prev)) * BAND;
+      if (lg < this.logs[i]) return (i + (lg - prev) / (this.logs[i] - prev)) * this.band;
       prev = this.logs[i];
     }
     return this.h;
   }
   stratumAt(x, y) {
     // Whichever line is nearest, so that pointing at a line or its picture never reads the one below.
-    const i = Math.max(0, Math.round((y - TOP) / BAND) - 1);
+    const i = Math.max(0, Math.round((y - TOP) / bandOf(this.game.strata.length)) - 1);
     return x >= X && x < X + W && y >= TOP && i < this.game.strata.length ? i : -1;
   }
   draw(ctx, { falling, best, picked, reached, t }) {
     const lit = Math.max(1, Math.round(best));
     // Unlit rock shows only as far as the next thing down, then gives out.
-    const seen = Math.min(this.h, (reached + 1) * BAND + 6);
+    const seen = Math.min(this.h, (reached + 1) * this.band + 6);
     ctx.fillStyle = css(0.075, 0.02, 295); ctx.fillRect(X, TOP, W, this.h);
     ctx.drawImage(this.dark, 0, 0, W, seen, X, TOP, W, seen);
     for (let i = 0; i < 4; i++) { ctx.fillStyle = css(0.075, 0.02, 295, 0.25 + i * 0.22); ctx.fillRect(X, TOP + seen - 24 + i * 6, W, 6); }
@@ -81,7 +85,7 @@ export class Shaft {
     ctx.fillStyle = UI.faint;
     for (let y = 0; y < best; y += 3) ctx.fillRect(cx, TOP + y, 1, 2);
     this.game.strata.forEach((s, i) => {
-      const y = TOP + (i + 1) * BAND, got = i < reached;
+      const y = TOP + (i + 1) * this.band, got = i < reached;
       if (i > reached) return; // only the next thing down is visible
       ctx.fillStyle = got ? css(0.6, 0.05, 80, 0.55) : UI.faint;
       for (let x = X + 6; x < X + W - 6; x += got ? 2 : 4) if (Math.abs(x - cx) > 26) ctx.fillRect(x, y, 1, 1);
@@ -98,7 +102,7 @@ export class Shaft {
       ctx.strokeStyle = got ? UI.warm : UI.dim;
       const hex = (cx, cy, r) => { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + Math.PI / 6; ctx.lineTo(Math.round(cx + Math.cos(a) * r) + 0.5, Math.round(cy + Math.sin(a) * r) + 0.5); } ctx.closePath(); ctx.stroke(); };
       // A wider frame is drawn as its cells, deeper casting as bells within a bell. They must not look alike.
-      if (g.radius) { ctx.fillStyle = ctx.strokeStyle; for (const c of cells(g.radius, g.gone)) { const [a, b] = px(...c); ctx.fillRect(Math.round(x + (a / CW) * 4) - 1, Math.round(y + (b / CW) * 4) - 1, 2, 2); } }
+      if (g.radius || g.dumb) { ctx.fillStyle = ctx.strokeStyle; for (const c of cells(g.radius ?? this.game.have.radius, g.gone)) { const [a, b] = px(...c); ctx.fillRect(Math.round(x + (a / CW) * 4) - 1, Math.round(y + (b / CW) * 4) - 1, 2, 2); } }
       else if (g.hang && !g.nest) for (let i = 0; i < g.hang; i++) hex(x + (i - (g.hang - 1) / 2) * 9, y, 3.6);
       else if (g.slots && !g.nest) for (let i = 0; i < g.slots; i++) ctx.strokeRect(Math.round(x - g.slots * 2.5 + i * 5) + 0.5, Math.round(y - 2) + 0.5, 3, 3);
       else { if (g.slots) hex(x, y, 8); layers(ctx, x, y, g.nest, 3, g.nest, ctx.strokeStyle); ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(x, y, 1, 1); }

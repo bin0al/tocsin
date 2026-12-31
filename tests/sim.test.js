@@ -350,7 +350,8 @@ test('an old save with a full shelf still keeps the board its frame no longer ho
 });
 
 test('pointing at a line in the shaft, or a little to either side, reads that line', async () => {
-  const { Shaft, X, W, TOP, BAND } = await import('../src/shaft.js');
+  const { Shaft, X, W, TOP, bandOf } = await import('../src/shaft.js'), BAND = bandOf(script.strata.length);
+  assert.equal(BAND, 23);
   const at = (y, x = X + W / 2) => Shaft.prototype.stratumAt.call({ game: { strata: script.strata } }, x, y);
   script.strata.forEach((_, i) => { const line = TOP + (i + 1) * BAND; for (const off of [-10, -1, 0, 1, 10]) assert.equal(at(line + off), i); });
   assert.deepEqual([at(TOP + 1), at(TOP - 1), at(TOP + BAND, X - 1)], [0, -1, -1]);
@@ -358,4 +359,50 @@ test('pointing at a line in the shaft, or a little to either side, reads that li
 
 test('a long exponent is written as one number', () => {
   for (const n of [parseBig('7e1166'), parseBig('123e998')]) assert.ok(!/ /.test(show(n)));
+});
+
+// --- the second shaft
+const second = JSON.parse(readFileSync(new URL('../data/shaft2.json', import.meta.url)));
+
+test('a bell with no mouth rings, lets nothing out, and still calls its kin', () => {
+  const s = simulate(board(3, [0, 0], { '0,0': b('reed'), '1,0': b('dumb'), '-2,-1': b('kin') }), parts); // 1,0 and -2,-1 are the same pitch
+  assert.ok(s.flights.every((f) => f.path[0].join() !== '1,0' || f.link === 'kin'));
+  assert.equal(s.rings.find((r) => r.cell === '1,0').loud, 1n);
+  assert.equal(s.rings.find((r) => r.cell === '-2,-1').tick, 2);
+});
+
+test('the bells a frame came with cannot be filled, moved, lifted, cleared or counted, and go into every cast', () => {
+  const g = new Game(list, second), own = second.start.dumb;
+  assert.equal(own.length, new Set(own).size);
+  assert.ok(own.every((k) => { const [q, r] = unkey(k); return holds(q, r, g.have) && own.includes(key(-q || 0, -r || 0)); }));
+  for (const k of own) { assert.equal(g.place(...unkey(k), 'reed', 0), false); assert.equal(g.lift(...unkey(k)), null); }
+  assert.ok(g.place(0, 0, 'fork', 0));
+  g.move([0, 0], unkey(own[0])); assert.deepEqual(Object.keys(g.board.bells), ['0,0']);
+  assert.equal(g.metalOf(g.full(g.board)), 1);
+  assert.equal(g.sim.total, 3n, 'the fork and the two it strikes');
+  g.reached = 2; g.refresh();
+  const total = g.sim.total, id = g.cast(0);
+  assert.equal(g.parts[id].response.total, total);
+  assert.deepEqual(g.board.bells, {});
+  assert.equal(g.unfold(0), 'opened'); assert.deepEqual(Object.keys(g.board.bells), ['0,0']);
+  g.clear(); assert.equal(g.sim.total, 0n);
+  // Saved and loaded, nothing changes.
+  g.undo(); g.cast(0);
+  const h = new Game(list, second, JSON.parse(JSON.stringify(g.dump())));
+  assert.deepEqual([h.shelf, h.parts[h.shelf[0]].response], [g.shelf, g.parts[id].response]);
+});
+
+test('when the last find frees the frame, a bell made before it is kept until asked twice', () => {
+  const g = new Game(list, second); g.reached = second.strata.length - 1; g.refresh();
+  g.place(0, 0, 'reed', 0); const id = g.cast(0); assert.ok(g.makes(id));
+  g.place(0, 0, 'reed', 0); g.strike(); g.reached++; g.refresh();
+  assert.deepEqual(Object.keys(g.board.bells), ['0,0'], 'the board on the frame still fits, and stays');
+  assert.deepEqual(g.limits(second.strata.length - 1).frame.map((f) => f.dumb.length), [18, 0]);
+  assert.equal(g.makes(id), false);
+  g.clear(); assert.equal(g.unfold(0), 'shown'); assert.equal(g.shelf[0], id);
+});
+
+test('the needs of the second shaft only ever rise', () => {
+  const needs = second.strata.map((s) => parseBig(s.at));
+  needs.forEach((n, i) => assert.ok(!i || n > needs[i - 1]));
 });

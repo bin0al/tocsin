@@ -11,8 +11,10 @@ graph TD
   play1 --> valley{Is one shaft enough?}:::done
   play1 --> curve[Casting rework, late curve, skipped lore]:::done
   curve --> play2[Playtest the second half]:::next
-  play2 --> sites
-  valley --> sites[The other six frames: shafts with odder shapes, fixed bells, scarce metal]
+  play2 --> second
+  valley --> second[Second shaft, and the way between]:::done
+  second --> play3[Travis plays the second shaft]:::next
+  play3 --> sites[The other five frames: one shape and one needed bell each]
   inside --> sites
   sites --> library[Peal book: named casts, share codes]
   sites --> join[Frames that hear each other]
@@ -32,7 +34,8 @@ graph TD
 | Tune first ten minutes | He, or a fresh player, casts a bell without being told to. Met in playtest 1, no tuning needed |
 | Sound mix | He leaves the sound on |
 | Look inside | Any cast bell can be entered during a paused strike, to any depth |
-| Other six frames | Each needs a different way of thinking; `prove.mjs` covers all of them |
+| Second shaft | Every find proven, none past the first reachable without its bell, and he can say what the kin on his board are for. Two testers reached the bottom (playtest 15); its last two finds were reworked after that. Travis has not played it |
+| Other five frames | Each needs a different way of thinking; `prove.mjs` covers all of them; in each, a search without its bell falls well short of one with it (playtest 14: he won twice without needing kin, twin or other). Cells that swallow sound do this for kin and other |
 | Peal book | Casts persist across shafts and copy as text |
 | Frames that hear each other | One frame's answer is another's hammer |
 
