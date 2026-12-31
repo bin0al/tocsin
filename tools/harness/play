@@ -1,0 +1,201 @@
+#!/usr/bin/env node
+// Plays the real game from the command line, in a hidden browser, for testers that take turns.
+//   play start | play do STEP... | play state | play stop
+// Steps: NAME:FRAMES (join names with +), aim@X,Y, wait:FRAMES, shot. 60 frames are a second, and none pass between commands.
+// The game is not modified: the page's clock and animation frames are replaced before it loads. Nothing in the rules is
+// random, so --seed is accepted and changes nothing. Each session has its own browser profile, so no save is ever touched.
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SELF = fileURLToPath(import.meta.url), ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const OUT = join(ROOT, 'playtest'), SHOTS = join(OUT, 'shots'), SESSION = join(OUT, 'session.json'), LOG = join(OUT, 'log.jsonl');
+const W = 1280, H = 720, MAX_FRAMES = 3600, IDLE = 60 * 60e3;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fail = (m) => { console.error(m); process.exit(1); };
+
+// --- what a hand can do. The game's own verbs are aliases for the keys that perform them.
+const VERBS = { strike: 'space', act: 'e', turn: 'r', turnback: 'q', lift: 'x', hammer: 'h', undo: 'z', redo: 'y', clear: 'n', cast: 'c', unfold: 'v', next: 'tab', earlier: 'comma', later: 'period' };
+const NAMED = { space: ['Space', ' ', 32], tab: ['Tab', 'Tab', 9], enter: ['Enter', 'Enter', 13], escape: ['Escape', 'Escape', 27], backspace: ['Backspace', 'Backspace', 8], delete: ['Delete', 'Delete', 46],
+  left: ['ArrowLeft', 'ArrowLeft', 37], up: ['ArrowUp', 'ArrowUp', 38], right: ['ArrowRight', 'ArrowRight', 39], down: ['ArrowDown', 'ArrowDown', 40],
+  comma: ['Comma', ',', 188], period: ['Period', '.', 190], bracketleft: ['BracketLeft', '[', 219], bracketright: ['BracketRight', ']', 221], shift: ['ShiftLeft', 'Shift', 16] };
+const MOUSE = new Set(['click', 'rightclick', 'grab', 'drop', 'wheelup', 'wheeldown']);
+function keyOf(name) {
+  const n = VERBS[name] ?? name;
+  if (/^[a-z]$/.test(n)) return ['Key' + n.toUpperCase(), n, n.toUpperCase().charCodeAt(0)];
+  if (/^digit[0-9]$/.test(n)) return ['Digit' + n[5], n[5], 48 + +n[5]];
+  return NAMED[n];
+}
+// Every step is checked before any is run, so a typo never leaves half a move behind.
+function parse(step) {
+  if (step === 'shot') return { shot: true };
+  const aim = /^aim@([0-9.]+),([0-9.]+)$/.exec(step);
+  if (aim) { const [x, y] = [+aim[1], +aim[2]]; if (x >= 0 && x <= 1 && y >= 0 && y <= 1) return { aim: [x * W, y * H] }; }
+  const hold = /^([A-Za-z][A-Za-z0-9_+-]*):([0-9]+)$/.exec(step);
+  if (!hold) throw new Error(`Can't read step "${step}". Use NAME:FRAMES, aim@X,Y with both from 0 to 1, wait:FRAMES or shot.`);
+  const frames = +hold[2], names = hold[1].toLowerCase().split('+');
+  if (frames < 1 || frames > MAX_FRAMES) throw new Error(`"${step}": frames must be from 1 to ${MAX_FRAMES}.`);
+  if (names[0] === 'wait' && names.length === 1) return { frames, names: [] };
+  for (const n of names) if (!MOUSE.has(n) && !keyOf(n)) throw new Error(`Nothing is called "${n}". Nothing was done.`);
+  return { frames, names };
+}
+
+// --- the page's clock, replaced before the game loads
+const CLOCK = `(() => {
+  let now = 0, id = 0, queue = new Map();
+  performance.now = () => now;
+  window.requestAnimationFrame = (f) => { queue.set(++id, f); return id; };
+  window.cancelAnimationFrame = (i) => queue.delete(i);
+  window.__step = (n) => { while (n-- > 0) { now += 1000 / 60; const q = queue; queue = new Map(); for (const f of q.values()) f(now); } };
+})()`;
+const STATE = `(() => {
+  const { game: g, ui } = tocsin;
+  return { frame: Math.round(performance.now() * 60 / 1000), reached: g.reached, best: g.best.toString(), wouldScore: g.sim.total.toString(), have: g.have,
+    board: g.board, shelf: g.shelf, secret: g.secret, device: ui.device, cursor: ui.cur, holding: ui.sel, facing: ui.rot,
+    playing: !!ui.play, showing: ui.picked >= 0 ? ui.picked : ui.lore?.i ?? null, ending: !!ui.outro };
+})()`;
+
+// --- the background half: a server for the game, a browser, and one held-still page
+async function daemon() {
+  const browser = [process.env.TOCSIN_BROWSER, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
+  if (!browser) throw new Error('No Edge or Chrome found. Set TOCSIN_BROWSER to its path.');
+  const profile = mkdtempSync(join(tmpdir(), 'tocsin-play-')), kids = [];
+  let quitting = false;
+  async function quit(code = 0) {
+    if (quitting) return; quitting = true;
+    try { await cdp?.('Browser.close'); } catch { /* already gone */ }
+    for (const k of kids) k.kill();
+    for (let i = 0; i < 20; i++) try { rmSync(profile, { recursive: true, force: true }); break; } catch { await sleep(150); }
+    rmSync(SESSION, { force: true });
+    process.exit(code);
+  }
+  let cdp;
+  try {
+    const port = await new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+    kids.push(spawn(process.execPath, [join(ROOT, 'tools/serve.mjs'), String(port)], { stdio: 'ignore', windowsHide: true }));
+    kids.push(spawn(browser, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--mute-audio',
+      '--disable-background-networking', '--disable-sync', '--disable-extensions', '--force-device-scale-factor=1', 'about:blank'], { stdio: 'ignore', windowsHide: true }));
+
+    const until = async (what, f) => { for (let i = 0; i < 150; i++) { try { const v = await f(); if (v) return v; } catch { /* not yet */ } await sleep(100); } throw new Error(`Timed out waiting for ${what}.`); };
+    const debug = await until('the browser', () => readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
+    const page = await until('a page', async () => (await (await fetch(`http://127.0.0.1:${debug}/json/list`)).json()).find((t) => t.type === 'page'));
+    await until('the game server', async () => (await fetch(`http://127.0.0.1:${port}/`)).ok);
+
+    const ws = new WebSocket(page.webSocketDebuggerUrl), waiting = new Map();
+    let n = 0, errors = [];
+    await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('Could not reach the browser.')); });
+    ws.onclose = () => quit(1);
+    ws.onmessage = ({ data }) => {
+      const m = JSON.parse(data);
+      if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); if (w) m.error ? w.j(new Error(m.error.message)) : w.r(m.result); return; }
+      if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+      if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+      if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(`${m.params.entry.text} ${m.params.entry.url ?? ''}`);
+    };
+    cdp = (method, params = {}) => new Promise((r, j) => {
+      const id = ++n, timer = setTimeout(() => { waiting.delete(id); j(new Error(`The game stopped answering (${method}).`)); }, 20e3);
+      waiting.set(id, { r: (v) => { clearTimeout(timer); r(v); }, j: (e) => { clearTimeout(timer); j(e); } });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+    const run = async (expression) => {
+      const { result, exceptionDetails: e } = await cdp('Runtime.evaluate', { expression, returnByValue: true });
+      if (e) throw new Error(e.exception?.description ?? e.text);
+      return result.value;
+    };
+    const step = (frames) => run(`__step(${frames})`);
+
+    for (const d of ['Page', 'Runtime', 'Log']) await cdp(d + '.enable');
+    await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+    await cdp('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
+    await cdp('Page.navigate', { url: `http://127.0.0.1:${port}/` });
+    await until('the game', () => run('!!window.tocsin'));
+    await step(1);
+
+    // --- a hand
+    let at = [W / 2, H / 2], held = 0;
+    const mouse = (type, button = 'none', more = {}) => cdp('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button, buttons: held, clickCount: type === 'mouseMoved' || type === 'mouseWheel' ? 0 : 1, ...more });
+    const press = async (b) => { if (held) await release(); held = b === 'right' ? 2 : 1; await mouse('mousePressed', b); };
+    const release = async () => { if (!held) return; const b = held === 2 ? 'right' : 'left'; held = 0; await mouse('mouseReleased', b); };
+    const keyEvent = (type, [code, key, vk], shift) => cdp('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: vk, modifiers: shift ? 8 : 0 });
+    async function perform({ shot, aim, frames, names }) {
+      if (shot) {
+        const last = Math.max(0, ...readdirSync(SHOTS).map((f) => parseInt(f, 10) || 0)), file = join(SHOTS, String(last + 1).padStart(4, '0') + '.png');
+        writeFileSync(file, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+        return file.replaceAll('\\', '/');
+      }
+      if (aim) { at = aim; await mouse('mouseMoved', held === 2 ? 'right' : held ? 'left' : 'none'); await step(1); return; }
+      const shift = names.includes('shift'), keys = names.filter((x) => !MOUSE.has(x)).map(keyOf);
+      for (const k of keys) await keyEvent('rawKeyDown', k, shift);
+      if (names.includes('click') || names.includes('grab')) await press('left');
+      if (names.includes('rightclick')) await press('right');
+      if (names.includes('drop')) await release();
+      for (const [name, deltaY] of [['wheelup', -100], ['wheeldown', 100]]) if (names.includes(name)) await mouse('mouseWheel', 'none', { deltaX: 0, deltaY });
+      await step(frames);
+      if (names.includes('click') || names.includes('rightclick')) await release();
+      for (const k of keys.reverse()) await keyEvent('keyUp', k, shift);
+      if (names.length) await step(1); // so a screenshot shows what letting go did
+    }
+
+    const note = async (steps) => appendFileSync(LOG, JSON.stringify({ steps, ...(await run(STATE)) }) + '\n');
+    const act = {
+      async do(steps) {
+        const plan = steps.map(parse), shots = []; errors = [];
+        for (const p of plan) { const s = await perform(p); if (s) shots.push(s); if (errors.length) break; }
+        await note(steps);
+        return { shots, error: errors.length ? 'The game reported an error:\n' + errors.join('\n') : undefined };
+      },
+      async state() { return { state: { ...(await run(STATE)), errors } }; },
+      async stop() { setTimeout(quit, 50); return {}; },
+    };
+    let idle = setTimeout(quit, IDLE), turn = Promise.resolve();
+    const server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (d) => { body += d; }).on('end', () => {
+        clearTimeout(idle); idle = setTimeout(quit, IDLE);
+        turn = turn.then(async () => {
+          let out;
+          try { const { cmd, args } = JSON.parse(body); out = await act[cmd](args); } catch (e) { out = { error: e.message }; }
+          res.end(JSON.stringify(out));
+        });
+      });
+    });
+    await note(['start']);
+    server.listen(0, '127.0.0.1', () => writeFileSync(SESSION, JSON.stringify({ port: server.address().port, pid: process.pid })));
+  } catch (e) { console.error(e.stack); await quit(1); }
+}
+
+// --- the half you type
+async function send(cmd, args) {
+  let s;
+  try { s = JSON.parse(readFileSync(SESSION, 'utf8')); } catch { return null; }
+  try { return await (await fetch(`http://127.0.0.1:${s.port}`, { method: 'POST', body: JSON.stringify({ cmd, args }) })).json(); } catch { rmSync(SESSION, { force: true }); return null; }
+}
+const closed = async () => { for (let i = 0; i < 80 && existsSync(SESSION); i++) await sleep(100); };
+
+const [cmd, ...args] = process.argv.slice(2);
+if (cmd === '--daemon') await daemon();
+else if (cmd === 'start') {
+  if (args.length && !(args[0] === '--seed' && /^[0-9]+$/.test(args[1]) && args.length === 2)) fail('Usage: play start [--seed N]');
+  mkdirSync(SHOTS, { recursive: true });
+  if (await send('stop')) await closed();
+  const err = join(OUT, 'daemon.log'), fd = openSync(err, 'w');
+  const child = spawn(process.execPath, [SELF, '--daemon'], { detached: true, stdio: ['ignore', fd, fd], windowsHide: true });
+  let dead = false; child.on('exit', () => { dead = true; }); child.unref();
+  for (let i = 0; i < 400 && !dead && !existsSync(SESSION); i++) await sleep(100);
+  if (!existsSync(SESSION)) fail('Could not start the game.\n' + readFileSync(err, 'utf8'));
+  console.log('ready');
+  process.exit(0);
+} else if (['do', 'state', 'stop'].includes(cmd)) {
+  if (cmd === 'do' && !args.length) fail('Usage: play do STEP...');
+  const out = await send(cmd, args);
+  if (!out) { if (cmd === 'stop') { console.log('nothing was running'); process.exit(0); } fail('No game is running. Use: tools/harness/play start'); }
+  if (cmd === 'stop') { await closed(); console.log('stopped'); }
+  if (out.shots) for (const s of out.shots) console.log(s);
+  if (out.state) console.log(JSON.stringify(out.state, null, 1));
+  if (out.error) fail(out.error);
+  if (cmd === 'do' && !out.shots.length) console.log('done');
+} else fail('Usage: play start | do STEP... | state | stop');

@@ -28,6 +28,8 @@ Taste profile: `inspo/user-taste.md` (long; the hats already carry what matters)
 - `npm start` serves http://localhost:8420. Add `?fresh` to ignore the save.
 - `npm test` runs rules and reachability proofs, well under a second.
 - `node tools/prove.mjs` re-proves progression after changing parts or strata (about 15 s; pass 9 for truer ceilings, 45 s).
+- `tools/harness/play start`, `do STEP...`, `state`, `stop` plays the real game from the shell (Bash tool). Used by the
+  `blind-playtester` agent; its output in `playtest/` is spoilers and git-ignored.
 - `node tools/solve.mjs "2 reed,fork,yoke"` finds the loudest board for a radius and part list (`--hang`, `--casts`).
 
 ## Hard rules

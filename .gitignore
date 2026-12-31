@@ -4,3 +4,6 @@ node_modules/
 # Personal details. Never publish.
 inspo/
 .claude/settings.local.json
+
+# Screenshots and logs from tools/harness/play. Spoilers.
+playtest/
