@@ -3,7 +3,8 @@
 //   play start | play do STEP... | play state | play stop
 // Steps: NAME:FRAMES (join names with +), aim@X,Y, wait:FRAMES, shot. 60 frames are a second, and none pass between commands.
 // The game is not modified: the page's clock and animation frames are replaced before it loads. Nothing in the rules is
-// random, so --seed is accepted and changes nothing. Each session has its own browser profile, so no save is ever touched.
+// random, so --seed is accepted and changes nothing. Each session has its own browser profile, so no real save is ever touched.
+// A session starts from playtest/resume.json if there is one, and leaves its own save in playtest/save.json. See sitting.mjs.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SELF = fileURLToPath(import.meta.url), ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const OUT = join(ROOT, 'playtest'), SHOTS = join(OUT, 'shots'), SESSION = join(OUT, 'session.json'), LOG = join(OUT, 'log.jsonl');
+const OUT = join(ROOT, 'playtest'), SHOTS = join(OUT, 'shots'), SESSION = join(OUT, 'session.json'), LOG = join(OUT, 'log.jsonl'), STRIKES = join(OUT, 'strikes.jsonl'), RESUME = join(OUT, 'resume.json'), SAVE = join(OUT, 'save.json');
 const W = 1280, H = 720, MAX_FRAMES = 3600, IDLE = 60 * 60e3;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (m) => { console.error(m); process.exit(1); };
@@ -50,6 +51,11 @@ const CLOCK = `(() => {
   window.requestAnimationFrame = (f) => { queue.set(++id, f); return id; };
   window.cancelAnimationFrame = (i) => queue.delete(i);
   window.__step = (n) => { while (n-- > 0) { now += 1000 / 60; const q = queue; queue = new Map(); for (const f of q.values()) f(now); } };
+})()`;
+// Keeps the board behind every strike, so tools/credit.mjs can ask afterwards what each bell did for it.
+const WATCH = `(() => {
+  const g = tocsin.game, strike = g.strike.bind(g); window.__strikes = [];
+  g.strike = () => { const { board, pool } = g.dump(), r = strike(); __strikes.push({ total: r.sim.total.toString(), before: r.before, after: r.after, board, pool }); return r; };
 })()`;
 const STATE = `(() => {
   const { game: g, ui } = tocsin;
@@ -111,8 +117,10 @@ async function daemon() {
     for (const d of ['Page', 'Runtime', 'Log']) await cdp(d + '.enable');
     await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     await cdp('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
+    if (existsSync(RESUME)) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('tocsin.save', ${JSON.stringify(readFileSync(RESUME, 'utf8'))})` });
     await cdp('Page.navigate', { url: `http://127.0.0.1:${port}/` });
     await until('the game', () => run('!!window.tocsin'));
+    await run(WATCH);
     await step(1);
 
     // --- a hand
@@ -140,7 +148,11 @@ async function daemon() {
       if (names.length) await step(1); // so a screenshot shows what letting go did
     }
 
-    const note = async (steps) => appendFileSync(LOG, JSON.stringify({ steps, ...(await run(STATE)) }) + '\n');
+    const note = async (steps) => {
+      appendFileSync(LOG, JSON.stringify({ steps, ...(await run(STATE)) }) + '\n');
+      for (const s of await run('__strikes.splice(0)')) appendFileSync(STRIKES, JSON.stringify(s) + '\n');
+      writeFileSync(SAVE, await run('JSON.stringify(tocsin.game.dump())'));
+    };
     const act = {
       async do(steps) {
         const plan = steps.map(parse), shots = []; errors = [];

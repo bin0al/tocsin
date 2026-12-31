@@ -6,16 +6,11 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { anneal, loadParts, SCORES, fumble } from './solve.mjs';
+import { anneal, loadParts, SCORES, fumble, haveAt } from './solve.mjs';
 import { respond, LOG } from '../src/sim.js';
 import { parseBig, log10 } from '../src/num.js';
 
 const script = JSON.parse(readFileSync(new URL('../data/strata.json', import.meta.url)));
-const haveAt = (n) => {
-  const have = { ...script.start, parts: [...script.start.parts] };
-  for (const { gift: { part, ...rest } } of script.strata.slice(0, n)) { if (part) have.parts.push(part); Object.assign(have, rest); }
-  return have;
-};
 
 function stage(i, ms) {
   const have = haveAt(i), need = log10(parseBig(script.strata[i].at)), parts = loadParts(), casts = [], hang = have.hang;

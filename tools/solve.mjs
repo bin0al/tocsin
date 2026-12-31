@@ -66,6 +66,14 @@ export function fumble({ radius, parts, ids, hang = 0, seed, score, steps }) {
   return { board, value };
 }
 
+// What a player holds once n strata are broken.
+const script = JSON.parse(readFileSync(new URL('../data/strata.json', import.meta.url)));
+export const haveAt = (n) => {
+  const have = { ...script.start, parts: [...script.start.parts] };
+  for (const { gift: { part, ...rest } } of script.strata.slice(0, n)) { if (part) have.parts.push(part); Object.assign(have, rest); }
+  return have;
+};
+
 export function loadParts(castFile) {
   const parts = Object.fromEntries(JSON.parse(readFileSync(new URL('../data/parts.json', import.meta.url))).map((p) => [p.id, p]));
   if (castFile) for (const [id, board] of Object.entries(JSON.parse(readFileSync(castFile)))) parts[id] = { id, response: respond(board, parts, LOG) };
