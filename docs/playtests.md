@@ -2,6 +2,21 @@
 Newest first. His words, then our reading of them, kept separate. Entries marked *agent* are the `blind-playtester`, not a
 person: evidence about what is clear on screen, never about fun, feel, sound or difficulty.
 
+## 12. The first person to find `other`
+**Date, build:** 2026-12-31, live build 9526c2c, from a fresh start
+**Reached:** `other`; not stuck, still descending
+**He said:**
+- It works "extremely similarly to kin", but "the board doesn't gain any sort of indicator as to what the opposite color is,
+  which seems to be what 'other' interacts with in place of the same color." Asked for one like kin's.
+
+**We think:**
+- He read a place as a colour. The guess survives most tests: opposite cells always hold inverse pitches, so the colours do pair
+  up, but another cell of that colour does nothing. Kin had just taught him that colour is what links bells.
+- Nothing on screen could have put him right, so this is a missing fact, not a puzzle.
+
+**So we did:** with other in hand, pointing at a cell marks the one opposite. Told him it is a cell, not a colour.
+**Watch for:** whether he mentions how he found it, and what he uses it for.
+
 ## 11. Frames that change shape, *agents*, blind
 **Date, build:** 2026-12-31, the redesign at find 9 and 12 (uncommitted, on top of bd3c367), same save and briefing as before, from a
 session that had not heard the question

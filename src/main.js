@@ -2,7 +2,7 @@ import { Game, RULES } from './game.js';
 import { simulate } from './sim.js';
 import { DIRS, cells, dist, key, unkey, pitchOf, pitchClass, holds } from './hex.js';
 import { UI, css, hueOf } from './color.js';
-import { bell, drawBeads, cellSprite, glowSprite, hammerSprite, hexPath, layers, px, hot, UNIT, CW, CH } from './art.js';
+import { bell, drawBeads, cellSprite, glowSprite, hammerSprite, hexPath, hexCorners, layers, px, hot, UNIT, CW, CH } from './art.js';
 import { text, width, wrap } from './font.js';
 import { log10, show, forms } from './num.js';
 import { Shaft, X as SX, W as SW, TOP, BAND } from './shaft.js';
@@ -333,6 +333,7 @@ const along = (f, t) => {
   const [a, b] = [at(...f.path[i]), at(...f.path[i + 1])], k = u - i;
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 };
+const ANSWER = css(0.88, 0.02, 220);
 const sprite = (img, x, y) => ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height / 2));
 
 // Kin and the like need no path, so nothing travels. The tie is a bow, which no sound in flight can follow; it lights
@@ -396,6 +397,11 @@ function drawFrame() {
     if (pitchClass(q, r) !== like || (q === ui.cur[0] && r === ui.cur[1])) continue;
     ctx.strokeStyle = hot(like, 0.8); hexPath(ctx, ...at(q, r), 0.92); ctx.stroke();
   }
+  // Once other is in hand, the cell it would pair with the cursor's. A place and not a pitch, so it has no hue: it wears
+  // the white of the answer, which rings in the same place. The centre faces itself, and hears nothing.
+  if (pointed && game.have.parts.includes('other') && (ui.cur[0] || ui.cur[1])) {
+    ctx.strokeStyle = ANSWER; hexCorners(ctx, ...at(-ui.cur[0], -ui.cur[1]), 0.78); ctx.stroke();
+  }
   if (busy) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (const [k, rs] of ringAt) for (const r of rs) {
@@ -420,8 +426,8 @@ function drawFrame() {
       const a = ageIn(ui.reply, r); if (a < 0 || a > 3.5) continue;
       const [q, s] = unkey(r.cell); ctx.globalAlpha = 0.8 * Math.exp(-a * 0.9);
       const [x, y] = at(-q, -s);
-      ctx.strokeStyle = css(0.88, 0.02, 220); hexPath(ctx, x, y, 0.78 - a * 0.05); ctx.stroke();
-      ctx.globalAlpha *= 0.35; ctx.fillStyle = css(0.88, 0.02, 220); ctx.fill();
+      ctx.strokeStyle = ANSWER; hexPath(ctx, x, y, 0.78 - a * 0.05); ctx.stroke();
+      ctx.globalAlpha *= 0.35; ctx.fillStyle = ANSWER; ctx.fill();
     }
     ctx.restore();
   }

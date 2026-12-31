@@ -141,6 +141,14 @@ export function hexPath(ctx, x, y, s = 1) {
   for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + Math.PI / 6; ctx.lineTo(Math.round(x + Math.cos(a) * 21 * s) + 0.5, Math.round(y + Math.sin(a) * 21 * s) + 0.5); }
   ctx.closePath();
 }
+// Only the side corners of a cell: never mistaken for a whole ring, so the two can share a cell, and clear of the pitch
+// mark at its foot and the hammer at its head.
+export function hexCorners(ctx, x, y, s = 1, arm = 0.26) {
+  const p = Array.from({ length: 6 }, (_, i) => { const a = (i * Math.PI) / 3 + Math.PI / 6; return [Math.round(x + Math.cos(a) * 21 * s) + 0.5, Math.round(y + Math.sin(a) * 21 * s) + 0.5]; });
+  const toward = (a, b) => [a[0] + (b[0] - a[0]) * arm, a[1] + (b[1] - a[1]) * arm];
+  ctx.beginPath();
+  p.forEach((c, i) => { if (i % 3 !== 1) { ctx.moveTo(...toward(c, p[(i + 5) % 6])); ctx.lineTo(...c); ctx.lineTo(...toward(c, p[(i + 1) % 6])); } });
+}
 // How deep casts may sit inside casts: one circle a layer, bright as far in as they are used.
 export function layers(ctx, x, y, n, step, used = n, on = UI.warm, off = UI.dim) {
   for (let i = 1; i <= n; i++) { ctx.beginPath(); ctx.arc(x + 0.5, y + 0.5, i * step, 0, Math.PI * 2); ctx.strokeStyle = i <= used ? on : off; ctx.stroke(); }

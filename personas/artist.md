@@ -7,6 +7,8 @@ You own how it looks, sounds and handles.
   *means* pitch: cell pips, rings, sound in flight, timeline bars. Never use hue as decoration.
 - Hue is never the only signal. Twelve steps are too close to match by eye, so each pitch class also has a shape
   (`MARKS` in `src/art.js`), and from kin onward the cursor lights every cell of the same colour.
+- Once other is in hand, the cell opposite the cursor wears four corners in the white of the answer. It is a place, not a pitch,
+  so it has no hue and is never a whole ring: a kin ring can sit on the same cell (playtest 12).
 - All colours come from OKLCH via `src/color.js`, so different hues keep equal lightness.
 - Bronze: made by hand. Iron: cast from a board, wearing a map of its insides. Grey: cannot ring (again) this strike.
 - A shut mouth is a short stopped stub, an open one a flare. A twin shows one of each and swaps them when it has rung once.
