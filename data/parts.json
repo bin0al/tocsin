@@ -3,7 +3,7 @@
   { "id": "fork",  "mouths": [0, 1] },
   { "id": "yoke",  "mouths": [0, 2] },
   { "id": "slow",  "mouths": [0], "lag": 1 },
-  { "id": "twin",  "mouths": [0], "twice": true },
+  { "id": "twin",  "mouths": [0], "twice": true, "then": [1] },
   { "id": "kin",   "mouths": [0, 1], "link": "kin" },
   { "id": "crown", "mouths": [0, 1, 2, 3, 4, 5] },
   { "id": "other", "mouths": [0, 1, 5], "link": "other" }

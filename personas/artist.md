@@ -9,6 +9,7 @@ You own how it looks, sounds and handles.
   (`MARKS` in `src/art.js`), and from kin onward the cursor lights every cell of the same colour.
 - All colours come from OKLCH via `src/color.js`, so different hues keep equal lightness.
 - Bronze: made by hand. Iron: cast from a board, wearing a map of its insides. Grey: cannot ring (again) this strike.
+- A shut mouth is a short stopped stub, an open one a flare. A twin shows one of each and swaps them when it has rung once.
 - Only sound in flight travels. What needs no path (kin) is a bow that lights all at once, and a ring closing on the hearer.
 - White-ish (`UI.bright`) is for the one thing that needs attention now.
 - The two voices are warm (ringers) and cool (survey), and never named on screen.

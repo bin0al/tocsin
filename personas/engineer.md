@@ -18,7 +18,9 @@ You own correctness, speed of iteration, and tools.
   scaled (or raised to a small power) after that. This is why depth costs almost nothing.
 - Cast bells are immutable and content-addressed (`#hash`). Saves store the pool children-first. Bump `v` in
   `dump()` and migrate if the format or the rules change; he has saves he cares about. v1 saves go through
-  `recast()`, and `main.js` keeps the original under `tocsin.save.v1`.
+  `recast()`, and `main.js` keeps the original under `tocsin.save.v1`. `rules` marks a rule change that needs no new format:
+  saves load as they are, and one from older rules is kept under `tocsin.save.v2`. Prefer it to bumping `v`, because a page
+  still cached from before cannot read a new `v` and would start over on top of the save.
 - Results are exact BigInts. Only `show()` rounds.
 - `flights` is capped for drawing and never affects results.
 - `window.tocsin` exposes the live game. `tocsin.reset()` clears the save.
@@ -31,6 +33,11 @@ replacing the page's clock before it loads. The game knows nothing about it. Sam
   first, so it cannot open old screenshots.
 - `playtest/log.jsonl` records the true state after every command. Check a tester's account against it.
 - A run is about 78 calls. It reached stratum 8 (playtest 7). It sees commit titles, so discount what those name.
+- Agents can see what Travis said to the session that starts them (playtest 8). Never start one from a session where he has
+  discussed what is being tested: use a fresh session whose instructions do not say why.
+- To start further in: `tools/harness/sitting.mjs begin NAME SAVE.json`, brief from `docs/briefs/`, then `end NAME`. Say in a brief
+  only what the screen states or a player has reported, and give every part equal room.
+- `credit.mjs` asks what a bell did for a given board; `worth.mjs` asks what the game is like without it. Trust the second for balance.
 - No `goto` or `sim` from the shared harness contract: `solve.mjs` and `prove.mjs` already do the second job.
 
 ## Standards

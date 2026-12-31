@@ -9,6 +9,10 @@ const canon = (b) => JSON.stringify([b.radius, b.hammer, Object.keys(b.bells).so
 // Saves from before cast bells changed (v1) come back to the stratum that first gives one.
 const RECAST = 5;
 
+// Saves since the twin's second ring found a mouth of its own. The format is still v2, and older saves load as they are:
+// casts are worked out afresh from their boards, so they simply sound by the new rule.
+export const RULES = 2;
+
 export class Game {
   constructor(partList, script, saved) {
     this.base = Object.fromEntries(partList.map((p) => [p.id, p]));
@@ -161,7 +165,7 @@ export class Game {
     const pool = {}, keep = (b) => { for (const { part } of Object.values(b.bells)) if (this.pool[part] && !pool[part]) { keep(this.pool[part]); pool[part] = this.pool[part]; } };
     keep(this.board);
     for (const id of this.shelf) if (id && !pool[id]) { keep(this.pool[id]); pool[id] = this.pool[id]; }
-    return { v: 2, board: this.board, shelf: this.shelf, pool, reached: this.reached, best: this.best.toString(), secret: this.secret, records: this.records };
+    return { v: 2, rules: RULES, board: this.board, shelf: this.shelf, pool, reached: this.reached, best: this.best.toString(), secret: this.secret, records: this.records };
   }
   restore(d) {
     if (d.v === 1) d = this.recast(d);

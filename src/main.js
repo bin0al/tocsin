@@ -1,4 +1,4 @@
-import { Game } from './game.js';
+import { Game, RULES } from './game.js';
 import { simulate } from './sim.js';
 import { DIRS, cells, dist, inside, key, unkey, pitchOf, pitchClass } from './hex.js';
 import { UI, css, hueOf } from './color.js';
@@ -27,7 +27,7 @@ addEventListener('resize', fit); coarse.addEventListener('change', fit); fit();
 const load = (f) => fetch(new URL('../data/' + f, import.meta.url)).then((r) => r.json());
 const [partList, script] = await Promise.all([load('parts.json'), load('strata.json')]);
 let saved = null;
-if (!new URLSearchParams(location.search).has('fresh')) try { saved = JSON.parse(localStorage.getItem(SAVE)); if (saved?.v === 1) localStorage.setItem(SAVE + '.v1', JSON.stringify(saved)); } catch { /* unreadable save: start again */ }
+if (!new URLSearchParams(location.search).has('fresh')) try { saved = JSON.parse(localStorage.getItem(SAVE)); if (saved && saved.rules !== RULES) localStorage.setItem(SAVE + '.v' + saved.v, JSON.stringify(saved)); } catch { /* unreadable save: start again */ }
 const game = new Game(partList, script, saved);
 const shaft = new Shaft(game);
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(game.dump())); } catch { /* storage unavailable */ } };
@@ -367,7 +367,7 @@ function drawFrame() {
     // Grey means it cannot ring again this strike, so a bell with a ring left in it stays bronze.
     const part = game.parts[b.part], used = busy && rs ? rs.filter((x) => age(x) > 1.2).length : 0;
     const spent = used >= (part.twice ? 2 : 1);
-    sprite(bell(part, b.rot, { state: !rs || spent ? 'silent' : 'bronze', hue: hueOf(pitchClass(q, r)), used }), ...at(q, r));
+    sprite(bell(part, b.rot, { state: !rs || spent ? 'silent' : 'bronze', hue: hueOf(pitchClass(q, r)), used: Math.min(used, 2) }), ...at(q, r));
   }
   if (like >= 0) for (const [q, r] of cells(board.radius)) {
     if (pitchClass(q, r) !== like || (q === ui.cur[0] && r === ui.cur[1])) continue;

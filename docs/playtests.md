@@ -2,6 +2,86 @@
 Newest first. His words, then our reading of them, kept separate. Entries marked *agent* are the `blind-playtester`, not a
 person: evidence about what is clear on screen, never about fun, feel, sound or difficulty.
 
+## 9. From just after kin twice more, *agents*, blind
+**Date, build:** 2026-12-31, 476ab34, same save and briefing as playtest 8, started from a session that had not heard the
+question. Neither report mentions Travis's words. Commit titles, one naming kin, may still have been visible
+**Reached:** both the ending. b: 2.80e1661 in 13 strikes. c: 4.52e926 in 12
+**They said:**
+- Both tried kin first, on two matching marks, and built every later board on it. b learned by accident that it hears any bell.
+- Neither chose twin for a board with casts. c put two in the board it cast. b's report never names it.
+- Both were caught by *when* a cast bell speaks: "Nothing on screen told me" (c). An early weak sound spent the next bell. It cost
+  b about 17 orders of magnitude and c about 700, as it cost the tester in playtest 8.
+- Both found by dividing sums that a cast mouth passes on only what left by it.
+- Both wanted to know how far the next find was. Both were puzzled by "bells 45 ticks 24". "Point here to read" did nothing
+  when c pointed at the words, as in playtest 8. Neither was sure the ending was the end.
+- Refusals and raised limits were clear. c missed one when three finds came at once.
+- "From step 4 on I used essentially one layout" (c).
+
+**Checked:** all scores match. Log10 of what each bell was worth on the final record boards, playtest 8 as a:
+
+| | Final | twin | kin | twins on a frame with casts |
+| --- | --- | --- | --- | --- |
+| a | 6700 | 154 | 3280 | 0 |
+| b | 1661 | 61 | 1623 | 0 |
+| c | 926 | 26 | 923 | 0 |
+
+In all three the only twins that did anything were one or two in the innermost, cast-free board, worth x1.4 to x1.6 there. The
+powers above turn that into the figures in the table.
+
+**We think:**
+- Kin can be found and used without a nudge, by a player who plans. People have not yet, so it is reach or patience, not strength.
+- Twin has no job once casts exist: its second ring follows its first out of the same mouth, into a bell that is already spent.
+  Travis, his friends, three testers and the solver agree. It fails our own standard: it adds no new question after stratum 7.
+- The last third is a stroll. One layout, cast and hung in itself, broke strata 9 to 14 in four strikes each time.
+- When a cast bell speaks is a fact about it that the screen hides. Three of three lost a build to it.
+
+**So we did:** gave the twin's second ring a mouth of its own (designer hat, open questions). Still to do: the late thresholds, showing when a cast bell speaks, and the reading hint, the
+record line and the distance to the next find.
+**Watch for:** these testers plan by arithmetic. Do not harden the late strata past what the solver says a patient person can reach.
+
+## 8. From just after kin, *agent*, not blind
+**Date, build:** 2026-12-31, 476ab34, from the save where playtest 7 ended, with `docs/briefs/eight-finds.md` as its only briefing
+**Reached:** the ending and beyond, 7.39e6700, in 12 strikes and under 4 minutes of game time
+**Not blind to the question:** its context held Travis's words to Claude, that nobody finds uses for kin or twin and that the
+solver rates twin. Its choice to try them proves nothing. What it then managed with them still counts.
+**It said:**
+- Kin was "central": its reach lines sounds up. It first concluded that kin only hears kin, and learned otherwise by accident.
+- Twin was "useful but small": its one job was the end of a cast-free board. "No use for twin in the towers with cast bells",
+  because its second ring goes where the first went.
+- "The biggest surprise": a cast bell leaked a stray 1 ahead of its main sound, and the bell it fed was spent on the 1. 1e131
+  where it expected 1e155. "The bad and good bells look the same on the shelf", loudness included.
+- Refusals are "clear when seen". It missed two by queueing clicks. Never knew how far the next find was, or if it had finished.
+- "Same tower again": one feeder around the last cast, three times over, broke strata 10 to 14.
+
+**Checked:** 12 strikes recorded, all scores match. `credit.mjs`, twin then kin, on the record boards:
+
+| Loudest | Broken | twin | kin |
+| --- | --- | --- | --- |
+| 6.85e25 | 9 | x10 | x1e9 |
+| 1.69e131 | 11 | x1e5 | x1e79 |
+| 2.53e941 | 14 | x1e34 | x1e667 |
+| 7.39e6700 | 14 | x1e154 | x1e3280 |
+
+`worth.mjs`, 20 runs of 3 s a search, median lost without the bell, and how often having it wins:
+
+| Broken | twin | kin |
+| --- | --- | --- |
+| 6 | 1e0.3, 53% | |
+| 7 | 1e0.2, 57% | |
+| 8 | 1e1.5, 66% | 1e6.0, 96% |
+| 9 | gains 1e7, 33% | 1e48, 96% |
+
+Swapping a bell out of a board built around it overstates it; searching without it does not. They agree on kin. For twin the
+second number is the fair one: it can be built around.
+
+**We think:**
+- Kin is strong and its strength can be found. Whether a player finds it unprompted is still open.
+- Twin is a convenience once casts exist. This revises playtest 4, which had measured boards without casts only.
+- The late curve is still far too soft. Once one tower works, repeating it ends the game. Playtest 2 said the same of the old rules.
+- The stray leak follows from the rules, but nothing on the shelf shows when each mouth speaks.
+
+**So we did:** ran it twice more from a session that had not heard the question: playtest 9.
+
 ## 7. Blind run, *agent*
 **Date, build:** 2026-12-31, 930eea1, through `tools/harness/play`, from an empty save
 **Reached:** stratum 8 (kin), best 5.70e17, in 5 minutes of game time. Stopped by its turn limit, not stuck

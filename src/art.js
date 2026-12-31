@@ -33,12 +33,15 @@ export function bell(part, rot, { size = 1, state = 'bronze', hue = null, used =
   return cached(k, () => {
     const N = Math.ceil(37 * size) | 1, c = (N - 1) / 2, R = 8.6;
     const metal = METAL[state === 'silent' ? 'silent' : part.cast ? 'iron' : 'bronze'];
-    const mouths = part.mouths.map((m) => UNIT[(m + rot) % 6]);
+    // A twin has two mouths and only ever one open. The shut one is a short plain stub until its turn comes.
+    const turned = part.then && used > 0, open = turned ? part.then : part.mouths, shut = part.then ? (turned ? part.mouths : part.then) : [];
+    const mouths = [...open.map((m) => [...UNIT[(m + rot) % 6], true]), ...shut.map((m) => [...UNIT[(m + rot) % 6], false])];
     const field = (x, y) => {
       const r = Math.hypot(x, y);
       let h = r < R ? Math.sqrt(1 - (r / R) ** 2) * 0.75 + 0.3 : 0;
-      for (const [ux, uy] of mouths) {
+      for (const [ux, uy, isOpen] of mouths) {
         const a = x * ux + y * uy, s = Math.abs(x * -uy + y * ux);
+        if (!isOpen) { if (a > 3 && a < 12.4 && s < 2.8) h = Math.max(h, a > 10.8 ? 0.72 : 0.36 + 0.22 * Math.sqrt(1 - (s / 2.8) ** 2)); continue; }
         const w = 2 + Math.max(0, a - 6) * 0.42;
         if (a > 3 && a < 14.2 && s < w) h = Math.max(h, 0.42 + 0.35 * Math.sqrt(1 - (s / w) ** 2) - (a > 12.6 ? 0.36 : 0));
       }

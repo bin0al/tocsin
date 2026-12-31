@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { simulate, respond, LOG } from '../src/sim.js';
 import { Game } from '../src/game.js';
 import { parseBig, show, log10 } from '../src/num.js';
-import { cells, key, pitchOf } from '../src/hex.js';
+import { DIRS, cells, key, pitchOf } from '../src/hex.js';
 
 const list = JSON.parse(readFileSync(new URL('../data/parts.json', import.meta.url)));
 const script = JSON.parse(readFileSync(new URL('../data/strata.json', import.meta.url)));
@@ -34,8 +34,27 @@ test('a slow bell on one side breaks the diamond', () => {
 test('loops end because a bell rings once', () => {
   const loop = board(1, [0, 0], { '0,0': b('reed'), '1,0': b('reed', 3) });
   assert.equal(simulate(loop, parts).total, 2n);
+  // Twins ring twice, but the second ring turns away, so even two of them facing each other run down.
   const twin = board(1, [0, 0], { '0,0': b('twin'), '1,0': b('twin', 3) });
-  assert.equal(simulate(twin, parts).total, 4n);
+  assert.equal(simulate(twin, parts).total, 3n);
+});
+
+test('a twin sends its second ring out of its other mouth', () => {
+  const [q, r] = DIRS[parts.twin.then[0]];
+  // The reed throws the sound back. The second ring has to find a bell the first one could not reach.
+  const s = simulate(board(1, [0, 0], { '0,0': b('twin'), '1,0': b('reed', 3), [key(q, r)]: b('reed', parts.twin.then[0]) }), parts);
+  assert.deepEqual(s.rings.filter((x) => !x.dead).map((x) => x.cell), ['0,0', '1,0', '0,0', key(q, r)]);
+  assert.equal(s.total, 4n);
+  assert.deepEqual(s.exits.map((e) => e.dir), [parts.twin.then[0]]);
+});
+
+test('a twin parts what comes early from what comes late', () => {
+  // Two sounds reach the twin on different beats, the first quiet and the second loud. Neither spoils the other.
+  const cast = { mouths: [0], response: { total: 101n, ticks: 5, exits: [{ dir: 0, tick: 2, sum: 1n }, { dir: 0, tick: 5, sum: 100n }] } };
+  const [q, r] = DIRS[parts.twin.then[0]], all = { ...parts, c: cast };
+  const s = simulate(board(2, [-1, 0], { '-1,0': b('c'), '0,0': b('twin'), '1,0': b('reed'), [key(q, r)]: b('reed') }), all);
+  const loud = (cell) => s.rings.filter((x) => x.cell === cell && !x.dead).map((x) => x.loud);
+  assert.deepEqual([loud('1,0'), loud(key(q, r))], [[1n], [100n]]);
 });
 
 test('a cast bell sounds exactly like the board it was made from', () => {
@@ -135,6 +154,16 @@ test('undo restores everything, including casting; saves survive a round trip', 
   assert.equal(g.shelf[0], null);
 });
 
+test('a save from before the twin changed keeps everything, and says which rules it was made under', () => {
+  const g = new Game(list, script); g.reached = 6; g.refresh();
+  g.commit(board(2, [0, 0], { '0,0': b('twin'), '1,0': b('reed', 3) })); g.cast(0); g.best = 12345n;
+  const old = JSON.parse(JSON.stringify(g.dump()));
+  assert.equal(old.rules, 2);
+  delete old.rules;
+  const h = new Game(list, script, old);
+  assert.deepEqual([h.reached, h.best, Object.keys(h.pool).length, h.shelf[0]], [6, 12345n, 1, g.shelf[0]]);
+});
+
 test('nesting stops where the shaft says', () => {
   const g = new Game(list, script);
   g.reached = 7; g.refresh();
@@ -207,4 +236,17 @@ test('numbers', () => {
   assert.equal(show(1234567n), '1 234 567');
   assert.equal(show(97235n * 10n ** 20n), '9.72e24');
   assert.ok(Math.abs(log10(5n * 10n ** 40n) - 40.699) < 0.001);
+});
+
+test('credit tells a special bell that works from one that only fills a cell', async () => {
+  const { credit, loudness } = await import('../tools/credit.mjs');
+  const once = board(1, [0, 0], { '0,0': b('twin'), '1,0': b('reed') });
+  assert.equal(credit({ board: once }).twin.gain, 0);
+  // The second bell throws the sound back, and only a twin can ring to it again.
+  const back = board(1, [0, 0], { '0,0': b('twin'), '1,0': b('reed', 3) });
+  assert.equal(loudness({ board: back }), 3n);
+  assert.equal(loudness({ board: back }, { twin: 'reed' }), 2n);
+  const nested = { board: board(1, [0, 0], { '0,0': b('#a') }), pool: { '#a': back } };
+  assert.deepEqual([credit(nested).twin.frame, credit(nested).twin.inside], [0, 1]);
+  assert.ok(Math.abs(credit(nested).twin.gain - Math.log10(1.5)) < 1e-9);
 });

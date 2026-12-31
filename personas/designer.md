@@ -24,7 +24,8 @@ You own the rules, the parts, the descent and the fiction.
 6. A frame bears one cast bell, then two, then three (`hang`). Without this, a solid chain of cast bells wins whatever
    rule 5 says. Copies are allowed: forcing distinct bells only added busywork.
 
-Parts: reed (1 mouth), fork (2 at 60), yoke (2 at 120), slow (holds a tick), twin (rings twice), kin (hears its own
+Parts: reed (1 mouth), fork (2 at 60), yoke (2 at 120), slow (holds a tick), twin (rings twice, the second time
+out of its other mouth, 60 degrees on), kin (hears its own
 colour anywhere), crown (6), other (hears the opposite cell; secret).
 
 ## What is hidden in it
@@ -51,8 +52,12 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
 - The jump at stratum 5 to 6 is the tipping point. Protect it.
 
 ## Open questions
-- The twin is understood but he sees no use for it (playtest 4). The solver says it is the best part on a board to be
-  cast. If he passes the third nest without using it, make it louder in its purpose, not stronger.
+- The twin's second ring used to follow its first into a spent bell, so it had no job once casts existed (playtests 8 and 9).
+  It now leaves by a second mouth. The question it asks: which sound comes first, and where should each go? It can part a
+  cast bell's early sound from its late one. Boards with it beat boards without it 72 to 75% of the time after strata 7, 8
+  and 9 (24 runs each; the old rule: 43, 63 and 48%). It is not a quick repair: on the testers' failed boards other one or two
+  bell edits did as well or better. Unknown: whether a person finds the job.
+- The last third falls to one layout repeated (playtests 2, 8 and 9).
 - Do players discover the answer, or take it for ambience?
 - After the ending he asked for more at once (playtest 2). The wider frame has to become a place.
 - The power has been found (playtest 5), but he was pointed at the hover arithmetic just before he said so.

@@ -1,14 +1,14 @@
 // The whole rulebook. Pure, deterministic, no DOM. Everything else is presentation.
 //
 //  board  = { radius, hammer: [q, r], bells: { "q,r": { part, rot } } }
-//  parts  = { id: { mouths: [dir...], lag?, twice?, link?: 'kin' | 'other', response? } }
+//  parts  = { id: { mouths: [dir...], lag?, twice?, then?: [dir...], link?: 'kin' | 'other', response? } }
 //
 //  1. The hammer hits one cell at tick 0 with loudness 1.
 //  2. A ringing bell sends its loudness out of every mouth. Sound moves one cell a tick,
 //     straight on through empty cells, until it meets a bell or leaves the frame.
 //  3. Everything reaching a bell on the same tick lands as one blow: (sum) x (how many).
 //     Two sounds leaving a cast bell by one mouth on one tick are one sound.
-//  4. A bell rings once a strike. Later sound is swallowed.
+//  4. A bell rings once a strike. Later sound is swallowed. A twin rings twice, the second time out of its other mouth.
 //  5. A cast bell plays its whole inner board, and whatever left that board leaves the bell.
 //     Struck by n sounds at once it plays n rounds, each starting as loud as the last one ended,
 //     and the last round is the one that gets out: so n is a power, not a factor.
@@ -99,7 +99,7 @@ export function simulate(board, parts, { math = EXACT, record = true } = {}) {
         gain = mul(round, whole);
         for (const e of out) send(q, r, (e.dir + bell.rot) % 6, mul(round, e.sum), t + e.tick);
       } else {
-        for (const m of part.mouths) send(q, r, (m + bell.rot) % 6, loud, t + 1 + (part.lag || 0));
+        for (const m of (count && part.then) || part.mouths) send(q, r, (m + bell.rot) % 6, loud, t + 1 + (part.lag || 0));
       }
       total = add(total, gain);
       last = Math.max(last, t + (part.response ? part.response.ticks : 0));
