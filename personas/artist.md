@@ -26,5 +26,8 @@ You own how it looks, sounds and handles.
 - Every action exists on mouse, keyboard and gamepad. The hint line follows the last device used.
 - Hints name controls, never mechanics.
 - Progressive disclosure: name in the tray, arithmetic on hover, records only when a stratum is picked.
-- Refusal is a shake and a thud, never a message. If a limit refused, its meter shakes too; pointing at a meter names it.
+- Refusal is a shake and a thud. If a limit refused, its meter shakes and it states itself for a moment, in the same words as
+  pointing at the meter (`limit` in `main.js`). Silence reads as a missed key (playtest 7). Never explain further.
+- Nothing a player built disappears without the screen naming the way back.
+- Cast bells wear a map of which cells are filled, not of what fills them, so the shelf also prints each one's loudness.
 - Playback is capped at 8 seconds however long the strike is; the timeline shows true ticks.

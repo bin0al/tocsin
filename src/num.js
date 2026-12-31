@@ -15,3 +15,9 @@ export function show(b) {
   if (s.length <= 9) return s.replace(/\B(?=(\d{3})+$)/g, ' ');
   return s[0] + '.' + s.slice(1, 3) + 'e' + (s.length - 1).toString().replace(/\B(?=(\d{3})+$)/g, ' ');
 }
+
+// The same number written ever shorter, for places with little room.
+export function forms(b) {
+  const s = b.toString(), e = 'e' + (s.length - 1);
+  return s.length <= 6 ? [show(b)] : [show(b), s[0] + '.' + s.slice(1, 3) + e, s[0] + '.' + s[1] + e, s[0] + e];
+}

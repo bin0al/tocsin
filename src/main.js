@@ -4,7 +4,7 @@ import { DIRS, cells, dist, inside, key, unkey, pitchOf, pitchClass } from './he
 import { UI, css, hueOf } from './color.js';
 import { bell, cellSprite, glowSprite, hammerSprite, hexPath, layers, px, hot, UNIT, CW, CH } from './art.js';
 import { text, width, wrap } from './font.js';
-import { log10, show } from './num.js';
+import { log10, show, forms } from './num.js';
 import { Shaft, X as SX, W as SW, TOP } from './shaft.js';
 import { listen } from './input.js';
 import { coarse, buttons, BAR } from './touch.js';
@@ -36,7 +36,7 @@ const ui = {
   time: 0, device: coarse.matches ? 'touch' : 'mouse', cur: [0, 0], mouse: [0, 0], sel: 0, rot: 0, drag: null, scrub: null, scrubbing: false,
   play: null, reply: null, fold: null, outro: null, shake: [-1, 0], picked: -1, lore: null, muted: false,
   reached: game.reached, best: shaft.depth(log10(game.best)), fall: null, shown: null, idle: 0,
-  balk: [null, 0],
+  balk: [null, 0], say: ['', 0],
 };
 
 // --- what can be held
@@ -46,7 +46,7 @@ const itemAt = (i) => {
   const n = game.have.parts.length;
   if (i < n) return { x: 12, y: 14 + i * 22, w: 92, h: 21 };
   const s = i - n;
-  return { x: 12 + (s % 3) * 38, y: 208 + Math.floor(s / 3) * 40, w: 37, h: 39 };
+  return { x: 12 + (s % 3) * 38, y: 208 + Math.floor(s / 3) * 50, w: 37, h: 48 };
 };
 const cellAt = (x, y) => {
   const r = Math.round((y - BY) / CH), q = Math.round((x - BX - r * (CW / 2)) / CW);
@@ -60,6 +60,16 @@ const cellAt = (x, y) => {
 // The two limits on cast bells: how many the frame bears, and how deep they may sit in each other.
 const METER = { y: 200, hang: 19, nest: 112 };
 const meterAt = (x, y) => (Math.abs(y - METER.y) > 9 || !game.have.slots ? null : x > 8 && x < 14 + game.have.hang * 11 ? 'hang' : Math.abs(x - METER.nest) < 11 ? 'nest' : null);
+// A limit names itself in the same words whether it is pointed at or has just refused something.
+const limit = {
+  hang: () => `cast bells on the frame: ${game.hung()} of ${game.have.hang}`,
+  nest: () => `layers if cast now: ${depth()} of ${game.have.nest}`,
+  shelf: () => `cast bells on the shelf: ${game.shelf.filter(Boolean).length} of ${game.have.slots}`,
+};
+const SWAP = { mouse: 'right click one to swap', touch: 'hold one to swap', keys: 'choose one, v swap', pad: 'choose one, press right stick to swap' };
+const UNDO = { mouse: 'z undo', touch: 'undo', keys: 'z undo', pad: 'back undo' };
+const say = (...parts) => { ui.say = [parts.filter(Boolean).join('    '), 4]; };
+const refuse = (what, slot, how) => { ui.shake = [slot, 0.3]; ui.balk = [what, 0.6]; say(limit[what](), how); audio.thud(); };
 const depth = () => (Object.keys(game.board.bells).length ? game.nestOf(game.board) : 0);
 const hammerXY = () => { const [x, y] = px(...game.board.hammer); return [BX + x, BY + y - 15]; };
 
@@ -103,7 +113,7 @@ function sound(rings, max) {
 function strike() {
   if (ui.outro) return;
   if (ui.play) settle();
-  ui.reply = null; ui.scrub = null; ui.idle = 0;
+  ui.reply = null; ui.scrub = null; ui.idle = 0; ui.say[1] = 0;
   if (!game.sim.total) { audio.thud(); ui.shake = [-2, 0.25]; return; }
   const res = game.strike(), plan = schedule(res.sim);
   ui.play = { ...res, ...plan, s: 0, i: 0, sum: 0n, floor: ui.reached };
@@ -125,20 +135,21 @@ function settle() {
   if (p.before < game.strata.length && p.after === game.strata.length) ui.outro = { t: 0 };
 }
 
-const touch = () => { ui.idle = 0; ui.shown = null; ui.fall = null; ui.scrub = null; if (ui.play) settle(); ui.shown = null; ui.reply = null; save(); };
+const touch = () => { ui.idle = 0; ui.say[1] = 0; ui.shown = null; ui.fall = null; ui.scrub = null; if (ui.play) settle(); ui.shown = null; ui.reply = null; save(); };
+const ALL = -3; // every slot shakes at once
 const verbs = {
   any(device) { audio.wake(); if (device) ui.device = device; if (ui.outro && ui.outro.t > 2) ui.outro.t = Math.max(ui.outro.t, 11); },
   strike,
   act() {
     const h = hand(), [q, r] = ui.cur;
     if (h.slot !== undefined && !h.id) return verbs.cast(h.slot);
-    if (game.at(q, r)) game.turn(q, r, 1);
-    else if (!game.place(q, r, h.id, ui.rot)) { ui.shake = [ui.sel, 0.3]; if (!game.canHang(q, r, h.id)) ui.balk = ['hang', 0.6]; audio.thud(); return; }
+    if (game.at(q, r)) { game.turn(q, r, 1); ui.rot = game.at(q, r).rot; } // the next bell faces like the last one handled
+    else if (!game.place(q, r, h.id, ui.rot)) return refuse('hang', ui.sel);
     audio.tick(game.at(q, r).rot); touch();
   },
   turn(by) {
     const b = game.at(...ui.cur);
-    if (b) { game.turn(...ui.cur, by); audio.tick(b.rot + by); touch(); } else { ui.rot = (ui.rot + by + 6) % 6; audio.tick(ui.rot); }
+    if (b) { game.turn(...ui.cur, by); ui.rot = game.at(...ui.cur).rot; audio.tick(b.rot + by); touch(); } else { ui.rot = (ui.rot + by + 6) % 6; audio.tick(ui.rot); }
   },
   lift() {
     const b = game.lift(...ui.cur);
@@ -152,13 +163,21 @@ const verbs = {
   cycle(by) { const n = items().length; ui.sel = (ui.sel + by + n) % n; audio.tick(2); },
   cast(slot = game.shelf.findIndex((x) => !x)) {
     const before = game.board;
-    if (slot < 0 || slot >= game.have.slots) return;
-    if (!game.cast(slot)) { ui.shake = [game.have.parts.length + slot, 0.3]; if (depth() > game.have.nest) ui.balk = ['nest', 0.6]; audio.thud(); return; }
+    if (!game.have.slots || slot >= game.have.slots) return;
+    if (depth() > game.have.nest) return refuse('nest', slot < 0 ? ALL : game.have.parts.length + slot);
+    if (slot < 0) return refuse('shelf', ALL, game.canCast() && SWAP[ui.device]);
+    if (!game.cast(slot)) { ui.shake = [game.have.parts.length + slot, 0.3]; audio.thud(); return; }
     ui.sel = game.have.parts.length + slot; ui.rot = 0; ui.fold = { board: before, slot, t: 0 };
     voice(game.shelf[slot]).forEach((p, i) => audio.ring(fold12(p), 0.12, 0, i * 0.04));
     touch();
   },
-  unfold(slot = hand().slot) { if (slot !== undefined && game.unfold(slot)) { audio.tick(5); touch(); } },
+  unfold(slot = hand().slot) {
+    const before = game.board, did = slot !== undefined && game.unfold(slot);
+    if (!did) return;
+    audio.tick(5); touch();
+    if (did === 'swapped') { ui.fold = { board: before, slot, t: 0 }; say('the frame and the shelf changed places', UNDO[ui.device]); }
+    if (did === 'replaced') say('this took the place of the board on the frame', UNDO[ui.device]);
+  },
   clear() { game.clear(); audio.tick(-7); touch(); },
   undo() { if (game.undo()) { audio.tick(-2); touch(); } },
   redo() { if (game.redo()) { audio.tick(0); touch(); } },
@@ -255,7 +274,7 @@ function update(dt) {
     if (ui.play || ui.outro) ui.lore.t += dt; // wait to be read
     else if (ui.lore.next.length && ui.time - ui.lore.t > readTime(ui.lore.i)) ui.lore = { i: ui.lore.next[0], t: ui.time, next: ui.lore.next.slice(1) };
   }
-  ui.shake[1] = Math.max(0, ui.shake[1] - dt); ui.balk[1] = Math.max(0, ui.balk[1] - dt);
+  ui.shake[1] = Math.max(0, ui.shake[1] - dt); ui.balk[1] = Math.max(0, ui.balk[1] - dt); ui.say[1] = Math.max(0, ui.say[1] - dt);
   if (ui.fold && (ui.fold.t += dt * 2.6) >= 1) ui.fold = null;
   const p = ui.play;
   if (p) {
@@ -400,10 +419,11 @@ function drawHand() {
   ctx.strokeStyle = ui.device === 'mouse' ? UI.dim : UI.bright; hexPath(ctx, x, y, 0.98); ctx.stroke();
 }
 
+const brief = (n, room) => forms(n).find((s) => width(s) <= room) ?? forms(n).at(-1);
 function drawTray() {
   items().forEach((it, i) => {
     const b = itemAt(i), on = i === ui.sel, over = ui.device === 'mouse' && itemUnder(...ui.mouse) === i;
-    const dx = ui.shake[0] === i && ui.shake[1] ? Math.round(Math.sin(ui.time * 60) * 2) : 0;
+    const dx = (ui.shake[0] === i || (ui.shake[0] === ALL && it.slot !== undefined)) && ui.shake[1] ? Math.round(Math.sin(ui.time * 60) * 2) : 0;
     if (it.slot === undefined) {
       if (on) { ctx.fillStyle = UI.cellHi; ctx.fillRect(b.x - 4, b.y, b.w, b.h); ctx.fillStyle = UI.bright; ctx.fillRect(b.x - 4, b.y, 1, b.h); }
       sprite(bell(game.parts[it.id], on ? ui.rot : 0, { size: 0.62, hue: 200 }), b.x + 12, b.y + 10);
@@ -411,7 +431,11 @@ function drawTray() {
     } else {
       const cx = b.x + 18 + dx, cy = b.y + 19;
       ctx.strokeStyle = on ? UI.bright : over ? UI.dim : UI.line; hexPath(ctx, cx, cy, 0.86); ctx.stroke();
-      if (it.id && !(ui.fold && ui.fold.slot === it.slot)) sprite(bell(game.parts[it.id], on ? ui.rot : 0, { size: 0.9 }), cx, cy);
+      if (it.id && !(ui.fold && ui.fold.slot === it.slot)) {
+        sprite(bell(game.parts[it.id], on ? ui.rot : 0, { size: 0.9 }), cx, cy);
+        // Boards that fill the same cells look alike, so each bell also carries its loudness.
+        text(ctx, brief(game.parts[it.id].response.total, 37), cx, cy + 21, on ? UI.bright : over ? UI.text : UI.dim, { align: 0.5 });
+      }
       else if (game.canCast()) { ctx.fillStyle = UI.faint; ctx.fillRect(cx - 1, cy - 1, 3, 3); }
     }
   });
@@ -459,8 +483,9 @@ function drawReadout() {
 
   // The bell under the cursor, as arithmetic.
   const meter = ui.device === 'mouse' || ui.device === 'touch' ? meterAt(...ui.mouse) : null;
-  if (meter && !ui.play) text(ctx, meter === 'hang' ? `cast bells on the frame: ${game.hung()} of ${game.have.hang}` : `layers if cast now: ${depth()} of ${game.have.nest}`, BX, 301, UI.text, { align: 0.5 });
-  const over = !meter && (ui.device !== 'mouse' || ui.over?.cell);
+  const said = ui.say[1] > 0 ? ui.say[0] : meter && !ui.play ? limit[meter]() : '';
+  if (said) text(ctx, said, BX, 301, ui.say[1] > 0 ? UI.bright : UI.text, { align: 0.5 });
+  const over = !said && !meter && (ui.device !== 'mouse' || ui.over?.cell);
   const rs = over ? sim.rings.filter((r) => r.cell === key(...ui.cur) && !r.dead) : [];
   if (rs.length && !ui.play) {
     const s = rs.slice(0, 2).map((r) => {
@@ -502,14 +527,14 @@ function drawGiven() {
 }
 
 const HINTS = {
-  touch: ['tap place, turn', 'drag move', 'hold lift', 'drag the line for time', 'tap a slot to cast'],
-  mouse: ['click place, turn', 'drag move', 'right click lift', 'space strike', 'z undo', 'c cast'],
-  keys: ['wasd move', 'e place, turn', 'x lift', 'h hammer', 'tab choose', 'space strike', 'c cast'],
-  pad: ['A place, turn', 'B lift', 'X hammer', 'Y strike', 'LB RB choose', 'LT RT time', 'start cast'],
+  touch: ['tap place, turn', 'drag bells or hammer', 'hold lift', 'drag the line for time', 'tap a slot to cast'],
+  mouse: ['click place, turn', 'q turn back', 'drag bells or hammer', 'right click lift', 'space strike', 'z undo', 'c cast'],
+  keys: ['wasd move', 'e place, turn', 'q turn back', 'x lift', 'h hammer', 'tab choose', 'space strike', 'c cast'],
+  pad: ['A place, turn', 'right stick turn', 'B lift', 'X hammer', 'Y strike', 'LB RB choose', 'LT RT time', 'start cast'],
 };
 const READ = { touch: 'tap here to read', mouse: 'point here to read', keys: '[ ] read', pad: 'right stick read' };
 function drawHints() {
-  const s = HINTS[ui.device].filter((h) => !h.endsWith('cast') || game.have.slots).join('    ');
+  const list = HINTS[ui.device].filter((h) => !h.endsWith('cast') || game.have.slots), wide = list.join('    '), s = width(wide) <= 376 ? wide : list.join('   ');
   text(ctx, s, BX, 347, UI.faint, { align: 0.5 });
   if (ui.reached && ui.picked < 0) text(ctx, READ[ui.device], SX, 349, UI.faint);
 }

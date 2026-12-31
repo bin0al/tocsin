@@ -121,14 +121,16 @@ export class Game {
     this.commit({ ...this.board, bells: {} }, shelf);
     return id;
   }
-  // Open a shelved bell back out onto the frame. The slot empties.
+  // Open a shelved bell back out onto the frame. A board already there is cast into the slot in its place, so neither is
+  // lost. Only a board that cannot be cast is 'replaced', and undo brings that back.
   unfold(slot) {
     const id = this.shelf[slot];
     if (!id) return false;
-    const shelf = [...this.shelf];
-    shelf[slot] = null;
-    this.commit({ ...this.pool[id], radius: this.board.radius }, shelf);
-    return true;
+    const next = { ...this.pool[id], radius: this.board.radius }, shelf = [...this.shelf];
+    const busy = Object.keys(this.board.bells).length > 0 && canon(this.board) !== canon(next), swap = busy && this.canCast();
+    shelf[slot] = swap ? this.define(this.board) : null;
+    this.commit(next, shelf);
+    return swap ? 'swapped' : busy ? 'replaced' : 'opened';
   }
 
   // --- striking

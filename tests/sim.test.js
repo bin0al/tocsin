@@ -145,6 +145,36 @@ test('nesting stops where the shaft says', () => {
   assert.ok(g.cast(1));
 });
 
+test('opening a shelved bell onto a board swaps the two, so neither is lost', () => {
+  const g = new Game(list, script); g.reached = 5; g.refresh();
+  g.commit(diamond); const old = g.cast(0);
+  const next = board(2, [0, 0], { '0,0': b('reed'), '1,0': b('reed') });
+  g.commit(next);
+  assert.equal(g.unfold(0), 'swapped');
+  assert.deepEqual(g.board.bells, diamond.bells);
+  assert.deepEqual(g.pool[g.shelf[0]], next);
+  assert.equal(g.unfold(0), 'swapped', 'and back again');
+  assert.equal(g.shelf[0], g.define({ ...diamond, radius: 2 }));
+  assert.deepEqual(g.board, next);
+  g.undo(); g.undo();
+  assert.deepEqual([g.board, g.shelf[0]], [next, old], 'each swap is one undo');
+});
+
+test('a shelved bell just opens when the frame has nothing worth keeping, and says so when it could not be kept', () => {
+  const g = new Game(list, script); g.reached = 5; g.refresh();
+  g.commit(diamond); const id = g.cast(0);
+  assert.equal(g.unfold(0), 'opened', 'empty frame');
+  assert.equal(g.shelf[0], null);
+  g.commit(g.board, [id]);
+  assert.equal(g.unfold(0), 'opened', 'the same board again');
+  const deep = board(2, [0, 0], { '0,0': b(id) }); // one layer too many to cast yet
+  g.commit(deep, [id]);
+  assert.equal(g.unfold(0), 'replaced');
+  g.undo();
+  assert.deepEqual(g.board, deep);
+  assert.equal(g.unfold(3), false);
+});
+
 test('unison needs a full, centred, symmetrical peal', () => {
   const g = new Game(list, script);
   g.reached = 10; g.refresh();

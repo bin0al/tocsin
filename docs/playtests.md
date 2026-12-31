@@ -1,5 +1,41 @@
 # Playtests (SPOILERS)
-Newest first. His words, then our reading of them, kept separate.
+Newest first. His words, then our reading of them, kept separate. Entries marked *agent* are the `blind-playtester`, not a
+person: evidence about what is clear on screen, never about fun, feel, sound or difficulty.
+
+## 7. Blind run, *agent*
+**Date, build:** 2026-12-31, 930eea1, through `tools/harness/play`, from an empty save
+**Reached:** stratum 8 (kin), best 5.70e17, in 5 minutes of game time. Stopped by its turn limit, not stuck
+**It said:**
+- Read unaided: placing and striking, dotted paths, grey as "nothing reaches this" ("the most useful signal in the game"),
+  deeper as louder, and the merge rule and the power, each from one look at the hover arithmetic.
+- C "did nothing", twice, with a full shelf. "I had to guess the shelf was the reason." It called this the biggest problem.
+- Right-clicked a shelved bell to throw it away. It opened over the board it had just built. Casting again "looked just like
+  success", and "the two different cast bells looked the same on the shelf".
+- Guessed wrong twice about which way a new bell faces. Found no way to turn a bell back but five more clicks.
+- Expected an open cast to pass on all of its loudness, not only what left its frame.
+- "Drag move" did not say that the hammer moves too.
+- Next it wanted to try kin across the frame, and guessed from the shaft drawing that nesting comes next.
+
+**Checked:** every score and unlock matches `playtest/log.jsonl`. Replayed:
+- With no empty slot, `verbs.cast` returns before any sound or shake. A refusal for depth does get both, but a full shelf hides
+  it, and at stratum 6 the shelf holds one, so nobody there can see it.
+- Unfolding replaces the board without a sign. One undo brings it back. It never tried undo.
+
+**We think:**
+- Silence on a full shelf is a false statement: it looks like a missed key. A limit is a fact and should be stated (playtest 6).
+- Unfolding over a board is the one place where a click seems to destroy work. Undo covers it, but nothing says so.
+- It worked out layouts by arithmetic, so its speed says nothing about pace. It saw commit titles naming casting and kin.
+- It went straight to four merges in a row, so the side-by-side rut of playtest 5 is not where everyone starts.
+- It never mentioned the answer, but it mostly looked at the end of long waits, so that is weak evidence.
+
+**So we did:** no rule changed.
+- Opening a shelved bell onto a board swaps the two, so neither is lost, and says so. If the board is too deep to cast it is
+  replaced as before, and the screen names undo.
+- A refusal by any limit, the full shelf included, shakes, thuds and states the limit in the words its meter uses.
+- Every shelved bell shows its loudness. The next bell faces like the last one turned or lifted. Hints name turning back and
+  dragging the hammer.
+- Left alone: what an open cast passes on, and what the marks are for. Both are discoveries.
+**Watch for:** whether people hit the full shelf, the lost board or the facing. If a person reports any of them, it is settled.
 
 ## 6. Ties, limits and phones
 **Date, build:** 2026-12-31, c27d401. His own notes, plus a few friends who have played
