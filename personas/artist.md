@@ -10,6 +10,9 @@ You own how it looks, sounds and handles.
 - All colours come from OKLCH via `src/color.js`, so different hues keep equal lightness.
 - Bronze: made by hand. Iron: cast from a board, wearing a map of its insides. Grey: cannot ring (again) this strike.
 - A shut mouth is a short stopped stub, an open one a flare. A twin shows one of each and swaps them when it has rung once.
+- A cast bell carries beads outside each mouth: what leaves by it, first sound furthest out, size by loudness (`beads` in
+  `art.js`). Pointed at on the shelf it plays its own strip: when, how loud and which way. Hung, it marks on the board's strip
+  when its sounds get out. These are facts about the bell, so show them; what they spoil or feed is for the player to see.
 - Only sound in flight travels. What needs no path (kin) is a bow that lights all at once, and a ring closing on the hearer.
 - White-ish (`UI.bright`) is for the one thing that needs attention now.
 - The two voices are warm (ringers) and cool (survey), and never named on screen.

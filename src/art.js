@@ -1,6 +1,7 @@
 // Every sprite is drawn from distance fields at 1:1 pixels, then cached.
 import { rgb, css, hueOf, UI } from './color.js';
 import { DIRS, cells } from './hex.js';
+import { log10 } from './num.js';
 
 export const CW = 36, CH = 31; // cell pitch in pixels
 export const px = (q, r) => [q * CW + r * (CW / 2), r * CH];
@@ -78,6 +79,28 @@ function castPips(board, rot) {
   });
   const s = board.radius === 1 ? 1.3 : 0.75;
   return (x, y) => { for (const [a, b, t] of list) if (Math.abs(x - a) < s && Math.abs(y - b) < s) return t; return null; };
+}
+
+// What leaves each mouth of a cast bell, as [[dir, [size, ...]], ...] with the first sound out first. Size goes by how much
+// of the bell's loudness that sound carries, on a log scale. Three at most: the first two and the loudest.
+export function beads({ total, exits }) {
+  const by = new Map(), whole = Math.max(1e-9, log10(total));
+  for (const e of [...exits].sort((a, b) => a.tick - b.tick)) { if (!by.has(e.dir)) by.set(e.dir, []); by.get(e.dir).push(log10(e.sum) / whole); }
+  return [...by].sort((a, b) => a[0] - b[0]).map(([dir, all]) => {
+    const top = all.indexOf(Math.max(...all)), keep = [...new Set([0, 1, Math.max(top, 2)])].filter((i) => i < all.length);
+    return [dir, keep.map((i) => (all[i] >= 0.6 ? 3 : all[i] >= 0.2 ? 2 : 1))];
+  });
+}
+// Beads on a string outside each mouth, the first to leave furthest out.
+export function drawBeads(ctx, part, rot, x, y, from, step, color) {
+  for (const [dir, sizes] of (part.beads ??= beads(part.response))) {
+    const [ux, uy] = UNIT[(dir + rot) % 6];
+    sizes.forEach((size, i) => {
+      const s = size + 1, d = from + (sizes.length - 1 - i) * step, X = Math.round(x + ux * d - s / 2), Y = Math.round(y + uy * d - s / 2);
+      ctx.fillStyle = UI.void; ctx.fillRect(X - 1, Y - 1, s + 2, s + 2); // set apart from the dotted path it lies on
+      ctx.fillStyle = color; ctx.fillRect(X, Y, s, s);
+    });
+  }
 }
 
 const hexIn = (x, y, s = 1) => Math.abs(x) <= 17.5 * s && Math.abs(x) * 0.577 + Math.abs(y) <= 20.4 * s;

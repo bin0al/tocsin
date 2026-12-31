@@ -250,3 +250,16 @@ test('credit tells a special bell that works from one that only fills a cell', a
   assert.deepEqual([credit(nested).twin.frame, credit(nested).twin.inside], [0, 1]);
   assert.ok(Math.abs(credit(nested).twin.gain - Math.log10(1.5)) < 1e-9);
 });
+
+test('a cast bell shows what leaves each mouth, in order, so a stray sound ahead of the main one can be seen', async () => {
+  const { beads } = await import('../src/art.js');
+  const out = (total, ...exits) => ({ total, exits: exits.map(([dir, tick, sum]) => ({ dir, tick, sum })) });
+  const big = 25n * 10n ** 24n, all = 68n * 10n ** 24n;
+  // Two bells one tester made: equally loud, and only the first spoiled everything it was hung beside.
+  assert.deepEqual(beads(out(all, [0, 4, 1n], [0, 23, big], [5, 24, big])), [[0, [1, 3]], [5, [3]]]);
+  assert.deepEqual(beads(out(all, [0, 23, big], [5, 24, big])), [[0, [3]], [5, [3]]]);
+  assert.deepEqual(beads(out(511n)), []);
+  // Room for three: the first two and then the loudest, whenever it comes.
+  assert.deepEqual(beads(out(10n ** 9n, [2, 1, 1n], [2, 2, 1n], [2, 3, 1n], [2, 4, 10n ** 8n], [2, 5, 1n])), [[2, [1, 1, 3]]]);
+  assert.deepEqual(beads(out(10n ** 9n, [2, 1, 10n ** 8n], [2, 2, 1n], [2, 3, 1n])), [[2, [3, 1, 1]]]);
+});

@@ -2,7 +2,7 @@ import { Game, RULES } from './game.js';
 import { simulate } from './sim.js';
 import { DIRS, cells, dist, inside, key, unkey, pitchOf, pitchClass } from './hex.js';
 import { UI, css, hueOf } from './color.js';
-import { bell, cellSprite, glowSprite, hammerSprite, hexPath, layers, px, hot, UNIT, CW, CH } from './art.js';
+import { bell, drawBeads, cellSprite, glowSprite, hammerSprite, hexPath, layers, px, hot, UNIT, CW, CH } from './art.js';
 import { text, width, wrap } from './font.js';
 import { log10, show, forms } from './num.js';
 import { Shaft, X as SX, W as SW, TOP } from './shaft.js';
@@ -36,7 +36,7 @@ const ui = {
   time: 0, device: coarse.matches ? 'touch' : 'mouse', cur: [0, 0], mouse: [0, 0], sel: 0, rot: 0, drag: null, scrub: null, scrubbing: false,
   play: null, reply: null, fold: null, outro: null, shake: [-1, 0], picked: -1, lore: null, muted: false,
   reached: game.reached, best: shaft.depth(log10(game.best)), fall: null, shown: null, idle: 0,
-  balk: [null, 0], say: ['', 0],
+  balk: [null, 0], say: ['', 0], peek: [-1, 0],
 };
 
 // --- what can be held
@@ -135,7 +135,7 @@ function settle() {
   if (p.before < game.strata.length && p.after === game.strata.length) ui.outro = { t: 0 };
 }
 
-const touch = () => { ui.idle = 0; ui.say[1] = 0; ui.shown = null; ui.fall = null; ui.scrub = null; if (ui.play) settle(); ui.shown = null; ui.reply = null; save(); };
+const touch = () => { ui.idle = 0; ui.say[1] = ui.peek[1] = 0; ui.shown = null; ui.fall = null; ui.scrub = null; if (ui.play) settle(); ui.shown = null; ui.reply = null; save(); };
 const ALL = -3; // every slot shakes at once
 const verbs = {
   any(device) { audio.wake(); if (device) ui.device = device; if (ui.outro && ui.outro.t > 2) ui.outro.t = Math.max(ui.outro.t, 11); },
@@ -159,8 +159,8 @@ const verbs = {
     audio.tick(-5); touch();
   },
   hammer() { game.hammer(...ui.cur); audio.tick(-3); touch(); },
-  select(i) { if (i < items().length) { ui.sel = i; audio.tick(2); } },
-  cycle(by) { const n = items().length; ui.sel = (ui.sel + by + n) % n; audio.tick(2); },
+  select(i) { if (i < items().length) { ui.sel = i; ui.peek = [i, 4]; audio.tick(2); } },
+  cycle(by) { const n = items().length; ui.sel = (ui.sel + by + n) % n; ui.peek = [ui.sel, 4]; audio.tick(2); },
   cast(slot = game.shelf.findIndex((x) => !x)) {
     const before = game.board;
     if (!game.have.slots || slot >= game.have.slots) return;
@@ -274,7 +274,7 @@ function update(dt) {
     if (ui.play || ui.outro) ui.lore.t += dt; // wait to be read
     else if (ui.lore.next.length && ui.time - ui.lore.t > readTime(ui.lore.i)) ui.lore = { i: ui.lore.next[0], t: ui.time, next: ui.lore.next.slice(1) };
   }
-  ui.shake[1] = Math.max(0, ui.shake[1] - dt); ui.balk[1] = Math.max(0, ui.balk[1] - dt); ui.say[1] = Math.max(0, ui.say[1] - dt);
+  ui.shake[1] = Math.max(0, ui.shake[1] - dt); ui.balk[1] = Math.max(0, ui.balk[1] - dt); ui.say[1] = Math.max(0, ui.say[1] - dt); ui.peek[1] = Math.max(0, ui.peek[1] - dt);
   if (ui.fold && (ui.fold.t += dt * 2.6) >= 1) ui.fold = null;
   const p = ui.play;
   if (p) {
@@ -369,6 +369,10 @@ function drawFrame() {
     const spent = used >= (part.twice ? 2 : 1);
     sprite(bell(part, b.rot, { state: !rs || spent ? 'silent' : 'bronze', hue: hueOf(pitchClass(q, r)), used: Math.min(used, 2) }), ...at(q, r));
   }
+  if (!busy) for (const k in board.bells) {
+    const b = board.bells[k];
+    if (game.pool[b.part] && !(ui.drag?.bell && key(...ui.drag.from) === k)) drawBeads(ctx, game.parts[b.part], b.rot, ...at(...unkey(k)), 17, 5, ringAt.has(k) ? UI.bright : UI.dim);
+  }
   if (like >= 0) for (const [q, r] of cells(board.radius)) {
     if (pitchClass(q, r) !== like || (q === ui.cur[0] && r === ui.cur[1])) continue;
     ctx.strokeStyle = hot(like, 0.8); hexPath(ctx, ...at(q, r), 0.92); ctx.stroke();
@@ -433,6 +437,7 @@ function drawTray() {
       ctx.strokeStyle = on ? UI.bright : over ? UI.dim : UI.line; hexPath(ctx, cx, cy, 0.86); ctx.stroke();
       if (it.id && !(ui.fold && ui.fold.slot === it.slot)) {
         sprite(bell(game.parts[it.id], on ? ui.rot : 0, { size: 0.9 }), cx, cy);
+        drawBeads(ctx, game.parts[it.id], on ? ui.rot : 0, cx, cy, 13, 3.6, UI.bright);
         // Boards that fill the same cells look alike, so each bell also carries its loudness.
         text(ctx, brief(game.parts[it.id].response.total, 37), cx, cy + 21, on ? UI.bright : over ? UI.text : UI.dim, { align: 0.5 });
       }
@@ -456,9 +461,34 @@ function drawTray() {
   }
 }
 
+// Where a sound leaves a bell on the strip below: a point with a stroke for each way it goes.
+function drawLeaving(x, dir, color) {
+  ctx.fillStyle = color;
+  for (let i = 0; i <= 4; i++) ctx.fillRect(Math.round(x + UNIT[dir % 6][0] * i), Math.round(TL.y + 8 + UNIT[dir % 6][1] * i), 1, 1);
+}
+// A cast bell pointed at on the shelf plays its own strip: what rings inside, and when, how loud and which way sound gets out.
+const insides = new Map();
+function drawInside(id) {
+  if (!insides.has(id)) insides.set(id, simulate(game.pool[id], game.parts).rings.filter((r) => !r.dead));
+  const { ticks, total, exits } = game.parts[id].response, xOf = (t) => TL.x + (t / Math.max(1, ticks)) * TL.w, top = Math.max(1, log10(total)) + 0.4;
+  const bar = (t, n, color) => { const h = Math.max(1, Math.round(((log10(n) + 0.4) / top) * (TL.h - 4))); ctx.fillStyle = color; ctx.fillRect(Math.round(xOf(t)) - 1, TL.y - h, 3, h); };
+  ctx.fillStyle = UI.line; ctx.fillRect(TL.x, TL.y, TL.w + 1, 1);
+  if (ticks <= 60) { ctx.fillStyle = UI.faint; for (let t = 0; t <= ticks; t++) ctx.fillRect(Math.round(xOf(t)), TL.y, 1, 2); }
+  for (const r of insides.get(id)) bar(r.tick, r.gain, UI.line);
+  const taken = [];
+  for (const e of [...exits].sort((a, b) => (a.sum < b.sum ? 1 : a.sum > b.sum ? -1 : a.tick - b.tick))) {
+    const s = brief(e.sum, 37), x = xOf(e.tick), w = width(s) / 2 + 4;
+    bar(e.tick, e.sum, UI.bright); drawLeaving(x, e.dir + (hand().id === id ? ui.rot : 0), UI.bright);
+    if (taken.every(([l, r]) => x + w < l || x - w > r)) { text(ctx, s, x, 301, UI.text, { align: 0.5 }); taken.push([x - w, x + w]); } // the loudest first
+  }
+}
+
 function drawReadout() {
   const { sim } = game;
   if (ui.shown !== null && ui.shown > 0n) text(ctx, show(ui.shown), BX, 282, ui.play ? UI.bright : UI.text, { k: 2, align: 0.5 });
+  const pointedAt = ui.device === 'mouse' ? itemUnder(...ui.mouse) : ui.peek[1] > 0 ? ui.peek[0] : -1;
+  const shelved = !ui.play && ui.scrub === null && !ui.say[1] && game.shelf[pointedAt - game.have.parts.length];
+  if (shelved) return drawInside(shelved);
 
   // Timeline: loudness of every tick, log scale. Marks below the line are sound that came too late.
   const span = Math.max(sim.ticks, 1), xOf = (t) => TL.x + (t / span) * TL.w, by = new Map();
@@ -480,6 +510,10 @@ function drawReadout() {
     }
     if (now !== null) { ctx.fillStyle = UI.bright; ctx.fillRect(Math.round(xOf(Math.min(now, sim.ticks))), TL.y - TL.h, 1, TL.h + 4); }
   }
+
+  // A cast bell under the cursor marks on the strip when its sounds get out.
+  const own = game.board.bells[key(...ui.cur)], cast = !ui.play && (ui.device !== 'mouse' || ui.over?.cell) && game.parts[own?.part]?.response;
+  if (cast) for (const r of sim.rings) if (!r.dead && r.cell === key(...ui.cur)) for (const e of cast.exits) drawLeaving(xOf(r.tick + e.tick), e.dir + own.rot, UI.bright);
 
   // The bell under the cursor, as arithmetic.
   const meter = ui.device === 'mouse' || ui.device === 'touch' ? meterAt(...ui.mouse) : null;

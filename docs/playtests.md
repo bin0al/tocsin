@@ -35,8 +35,9 @@ powers above turn that into the figures in the table.
 - The last third is a stroll. One layout, cast and hung in itself, broke strata 9 to 14 in four strikes each time.
 - When a cast bell speaks is a fact about it that the screen hides. Three of three lost a build to it.
 
-**So we did:** gave the twin's second ring a mouth of its own (designer hat, open questions). Still to do: the late thresholds, showing when a cast bell speaks, and the reading hint, the
-record line and the distance to the next find.
+**So we did:** gave the twin's second ring a mouth of its own (designer hat, open questions). Every cast
+bell now shows what leaves each mouth and in what order, so the look-alikes of playtest 8 differ on the shelf, and pointing at one
+plays its strip. Still to do: the late thresholds, the reading hint, the record line and the distance to the next find.
 **Watch for:** these testers plan by arithmetic. Do not harden the late strata past what the solver says a patient person can reach.
 
 ## 8. From just after kin, *agent*, not blind
