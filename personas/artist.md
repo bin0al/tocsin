@@ -13,6 +13,7 @@ You own how it looks, sounds and handles.
 - A cast bell carries beads outside each mouth: what leaves by it, first sound furthest out, size by loudness (`beads` in
   `art.js`). Pointed at on the shelf it plays its own strip: when, how loud and which way. Hung, it marks on the board's strip
   when its sounds get out. These are facts about the bell, so show them; what they spoil or feed is for the player to see.
+  The marks were read by one tester of two; the shelf strip by neither (playtest 10).
 - Only sound in flight travels. What needs no path (kin) is a bow that lights all at once, and a ring closing on the hearer.
 - White-ish (`UI.bright`) is for the one thing that needs attention now.
 - The two voices are warm (ringers) and cool (survey), and never named on screen.

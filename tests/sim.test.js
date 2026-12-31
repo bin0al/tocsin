@@ -263,3 +263,23 @@ test('a cast bell shows what leaves each mouth, in order, so a stray sound ahead
   assert.deepEqual(beads(out(10n ** 9n, [2, 1, 1n], [2, 2, 1n], [2, 3, 1n], [2, 4, 10n ** 8n], [2, 5, 1n])), [[2, [1, 1, 3]]]);
   assert.deepEqual(beads(out(10n ** 9n, [2, 1, 10n ** 8n], [2, 2, 1n], [2, 3, 1n])), [[2, [3, 1, 1]]]);
 });
+
+test('a save past strata that have since been raised or reordered loses nothing it had', () => {
+  // What each depth held on 2026-12-31, before the late strata were reordered.
+  const had = [{ slots: 2, nest: 2, hang: 2 }, { slots: 2, nest: 2, hang: 2 }, { slots: 4, nest: 2, hang: 2 }, { slots: 4, nest: 3, hang: 2 }, { slots: 6, nest: 3, hang: 3 }, { slots: 6, nest: 3, hang: 3, radius: 3 }];
+  had.forEach((limits, i) => {
+    const reached = 9 + i, best = '1' + '0'.repeat(21); // far short of what those strata ask for now
+    const g = new Game(list, script, { v: 2, rules: 2, board: diamond, shelf: [], pool: {}, reached, best, secret: false, records: {} });
+    assert.equal(g.reached, reached);
+    for (const [k, v] of Object.entries(limits)) assert.ok(g.have[k] >= v, `${k} after ${reached}`);
+    g.strike();
+    assert.equal(g.reached, reached, 'a quiet strike takes nothing back');
+  });
+});
+
+test('needs only ever rise, and every limit raised is higher than the last', () => {
+  const needs = script.strata.map((s) => parseBig(s.at));
+  needs.forEach((n, i) => assert.ok(!i || n > needs[i - 1]));
+  const g = new Game(list, script);
+  script.strata.forEach((_, i) => { for (const [was, now] of Object.values(g.limits(i))) assert.ok(now > was, `stratum ${i + 1}`); });
+});

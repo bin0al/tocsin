@@ -31,6 +31,7 @@ Taste profile: `inspo/user-taste.md` (long; the hats already carry what matters)
 - `tools/harness/play start`, `do STEP...`, `state`, `stop` plays the real game from the shell (Bash tool). Used by the
   `blind-playtester` agent; its output in `playtest/` is spoilers and git-ignored.
 - `node tools/worth.mjs "8 twin,kin"` measures what a bell is worth to a player who has broken 8 strata (4 min at `--sec 3 --runs 20`).
+- `node tools/repeat.mjs` shows how deep one layout gets by being put back into itself (about 10 s).
 - `node tools/credit.mjs playtest/players/*/*/strikes.jsonl` shows what each special bell did for a tester's record boards.
 - `node tools/solve.mjs "2 reed,fork,yoke"` finds the loudest board for a radius and part list (`--hang`, `--casts`).
 

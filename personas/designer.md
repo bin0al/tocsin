@@ -21,7 +21,7 @@ You own the rules, the parts, the descent and the fiction.
    Struck by n sounds at once it plays n rounds, each starting where the last ended, and only the last gets out. So
    merging is a factor for ordinary bells and an *exponent* for cast ones: ordinary bells do the timing, a cast bell
    spends it. Loudness stays linear, because n is a count and not a loudness.
-6. A frame bears one cast bell, then two, then three (`hang`). Without this, a solid chain of cast bells wins whatever
+6. A frame bears one cast bell, then two, three and four (`hang`). Without this, a solid chain of cast bells wins whatever
    rule 5 says. Copies are allowed: forcing distinct bells only added busywork.
 
 Parts: reed (1 mouth), fork (2 at 60), yoke (2 at 120), slow (holds a tick), twin (rings twice, the second time
@@ -50,6 +50,9 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
 - clumsy: median of a player who edits at random 250 times. Early strata should mostly clear; after casting, near 0%
   is right, because casting badly on purpose should not work.
 - The jump at stratum 5 to 6 is the tipping point. Protect it.
+- repeat: `tools/repeat.mjs` puts one good layout's cast back into that layout. Each late need should sit above what that
+  reaches with the nesting allowed there, and below the median of `worth.mjs --sec 0.45`, a rough stand-in for a patient person.
+- Raising a need never takes anything back: `reached` is saved, and a test holds every late depth to what it gave before.
 
 ## Open questions
 - The twin's second ring used to follow its first into a spent bell, so it had no job once casts existed (playtests 8 and 9).
@@ -57,7 +60,13 @@ right, rewrite it. They agree exactly once, on the last line. Materialist throug
   cast bell's early sound from its late one. Boards with it beat boards without it 72 to 75% of the time after strata 7, 8
   and 9 (24 runs each; the old rule: 43, 63 and 48%). It is not a quick repair: on the testers' failed boards other one or two
   bell edits did as well or better. Unknown: whether a person finds the job.
-- The last third falls to one layout repeated (playtests 2, 8 and 9).
+- The last third fell to one layout repeated (playtests 2, 8 and 9). Strata 10 to 14 now need 1e70, 1e120, 1e180, 1e750 and
+  1e1100 (were 1e60, 1e100, 1e150, 1e400, 1e800), and the third hung cast comes at 11, before deeper nesting, so there is a new
+  arrangement to find while depth is still short. Repeating (20 runs, after stratum 8): median 1e144 with one more level,
+  which stops short of 12; 1e723 with two, which just misses 13. The best quarter still pass both. Quick solver (0.45 s, 26
+  runs): median 1e134, 1e142, 1e172, 1e977, 1e1171, so 12 is the tightest and the first to ease if people stall.
+  **It was not enough** (playtest 10): both testers still carried one layout from find 9 to 14. Thresholds are the wrong tool. Next: a
+  late find that changes what a layout must do, so the old one does not fit. Judge it by how many bells carry over.
 - Do players discover the answer, or take it for ambience?
 - After the ending he asked for more at once (playtest 2). The wider frame has to become a place.
 - The power has been found (playtest 5), but he was pointed at the hover arithmetic just before he said so.

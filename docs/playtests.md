@@ -2,6 +2,33 @@
 Newest first. His words, then our reading of them, kept separate. Entries marked *agent* are the `blind-playtester`, not a
 person: evidence about what is clear on screen, never about fun, feel, sound or difficulty.
 
+## 10. The retuned late strata, *agents*, blind
+**Date, build:** 2026-12-31, the late strata retune (uncommitted at the time, on top of 84ef655), save and briefing as in
+playtests 8 and 9, from a session that had not heard the question
+**Reached:** both the ending. d: 4.47e1456, 14 strikes. e: 1.76e1762, 12 strikes
+**They said:**
+- "After find 9 I made no new layout" (d). "From the ninth find on, I used one wiring pattern for everything" (e).
+- Both tried a reed at a kin's lit partner cell first, and learned from a silent strike that it must be a kin.
+- d mended a sound that was leaving the frame by turning it into two twins: 511 to 1 023, as predicted. e never used twin.
+- d expected 3e1637 from a fourth cast bell and lost 180 orders: it had not allowed for the time a cast bell takes.
+- e read the marks at a cast bell's mouth: "three little squares ... three sounds leaving on different beats, and only the first
+  counts". It next wanted to stop the weak one leaving first. It still found the amounts by dividing.
+- Both used "next at". "Your fewest" was understood as a record, not why one would want it. Crown was never needed.
+- Two finds in one strike: both noticed the first message only by pointing at the shaft or by a lucky screenshot.
+
+**Checked:** scores match. From find 9 to 14 each took four more scoring strikes and kept 12 to 15 of its 14 to 16 bells each time;
+the only real edit was a third cast bell in one cell. Neither report mentions the strip shown by pointing at a shelved bell.
+**We think:**
+- The retune did not do its job. It added one small edit, not a new idea. No threshold can: d and e's boards beat the quick
+  solver's median at 14 (1e1171), so a need that stopped them would stop most people first.
+- The cause is the ladder itself. Each late find allows one more level or cast, and the old layout takes it as it stands. The last
+  third needs something that makes the old layout not fit, so the player has to think again.
+- The marks at the mouths work: one of two used them to diagnose the early weak sound, which nobody had managed from the screen.
+
+**So we did:** kept the new needs, which are reachable and do no harm. Left the find messages: each is held for its reading time, which
+a frozen clock skips past.
+**Watch for:** the next change to the late strata must be judged by "kept N of M bells" between finds, not by strikes or loudness.
+
 ## 9. From just after kin twice more, *agents*, blind
 **Date, build:** 2026-12-31, 476ab34, same save and briefing as playtest 8, started from a session that had not heard the
 question. Neither report mentions Travis's words. Commit titles, one naming kin, may still have been visible
@@ -37,7 +64,9 @@ powers above turn that into the figures in the table.
 
 **So we did:** gave the twin's second ring a mouth of its own (designer hat, open questions). Every cast
 bell now shows what leaves each mouth and in what order, so the look-alikes of playtest 8 differ on the shelf, and pointing at one
-plays its strip. Still to do: the late thresholds, the reading hint, the record line and the distance to the next find.
+plays its strip. Strata 10 to 14 ask for more and give in a new order (designer hat, progression). Pointing at the next find
+says how loud it is and how loud the best strike was; pointing at the reading hint reads the latest lines; the record line says
+"your fewest". Not touched: whether the ending is the end.
 **Watch for:** these testers plan by arithmetic. Do not harden the late strata past what the solver says a patient person can reach.
 
 ## 8. From just after kin, *agent*, not blind

@@ -5,7 +5,7 @@ import { UI, css, hueOf } from './color.js';
 import { bell, drawBeads, cellSprite, glowSprite, hammerSprite, hexPath, layers, px, hot, UNIT, CW, CH } from './art.js';
 import { text, width, wrap } from './font.js';
 import { log10, show, forms } from './num.js';
-import { Shaft, X as SX, W as SW, TOP } from './shaft.js';
+import { Shaft, X as SX, W as SW, TOP, BAND } from './shaft.js';
 import { listen } from './input.js';
 import { coarse, buttons, BAR } from './touch.js';
 import * as audio from './audio.js';
@@ -35,7 +35,8 @@ const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(game.dump()
 const ui = {
   time: 0, device: coarse.matches ? 'touch' : 'mouse', cur: [0, 0], mouse: [0, 0], sel: 0, rot: 0, drag: null, scrub: null, scrubbing: false,
   play: null, reply: null, fold: null, outro: null, shake: [-1, 0], picked: -1, lore: null, muted: false,
-  reached: game.reached, best: shaft.depth(log10(game.best)), fall: null, shown: null, idle: 0,
+  reached: game.reached, best: Math.max(shaft.depth(log10(game.best)), game.reached * BAND), next: false, // what was won stays lit, whatever it asks for now
+  fall: null, shown: null, idle: 0,
   balk: [null, 0], say: ['', 0], peek: [-1, 0],
 };
 
@@ -183,7 +184,10 @@ const verbs = {
   redo() { if (game.redo()) { audio.tick(0); touch(); } },
   mute() { ui.muted = !ui.muted; audio.mute(ui.muted); },
   scrub(by) { if (ui.play) settle(); ui.scrub = Math.max(0, Math.min(game.sim.ticks, (ui.scrub ?? (by > 0 ? 0 : game.sim.ticks)) + by)); ui.reply = null; },
-  strata(by) { if (game.reached) ui.picked = Math.max(-1, Math.min(game.reached - 1, ui.picked + by)); },
+  strata(by) {
+    const to = Math.max(-1, Math.min(game.reached, (ui.next ? game.reached : ui.picked) + by));
+    ui.next = to === game.reached; ui.picked = ui.next ? -1 : to;
+  },
   nudge(dx, dy) {
     const [q, r] = ui.cur, R = game.board.radius;
     if (dx) { if (inside(q + dx, r, R)) ui.cur = [q + dx, r]; return; }
@@ -209,7 +213,9 @@ const verbs = {
     // A finger never hovers, so its landing also does what pointing does.
     if (kind === 'move' || (finger && kind === 'down')) {
       ui.over = { cell: c, hammer: onHammer };
-      ui.picked = shaft.stratumAt(x, y); if (ui.picked >= ui.reached) ui.picked = -1;
+      // The words that say to point at the shaft read out its latest line themselves.
+      ui.picked = x >= SX && y >= 344 ? ui.reached - 1 : shaft.stratumAt(x, y);
+      ui.next = ui.picked === ui.reached; if (ui.picked >= ui.reached) ui.picked = -1;
     }
     if (kind === 'move') {
       ui.device = device;
@@ -543,7 +549,7 @@ function drawLore() {
   }
   for (const line of news(pick)) { if (n > 0) text(ctx, line.slice(0, n), 126, y + 2, UI.bright); n -= line.length; y += 11; }
   const r = game.records[pick];
-  if (r && ui.picked >= 0) text(ctx, `bells ${r.metal}   ticks ${r.ticks}`, SX, 349, UI.text);
+  if (r && ui.picked >= 0) text(ctx, `your fewest: ${show(BigInt(r.metal))} bells, ${r.ticks} ticks`, SX, 349, UI.text);
 }
 
 // Whatever a stratum gave is outlined where it now lives: for a while when it is won, and whenever it is pointed at.
@@ -566,11 +572,13 @@ const HINTS = {
   keys: ['wasd move', 'e place, turn', 'q turn back', 'x lift', 'h hammer', 'tab choose', 'space strike', 'c cast'],
   pad: ['A place, turn', 'right stick turn', 'B lift', 'X hammer', 'Y strike', 'LB RB choose', 'LT RT time', 'start cast'],
 };
-const READ = { touch: 'tap here to read', mouse: 'point here to read', keys: '[ ] read', pad: 'right stick read' };
+const READ = { touch: 'tap the shaft to read', mouse: 'point at the shaft to read', keys: '[ ] read', pad: 'right stick read' };
 function drawHints() {
   const list = HINTS[ui.device].filter((h) => !h.endsWith('cast') || game.have.slots), wide = list.join('    '), s = width(wide) <= 376 ? wide : list.join('   ');
   text(ctx, s, BX, 347, UI.faint, { align: 0.5 });
-  if (ui.reached && ui.picked < 0) text(ctx, READ[ui.device], SX, 349, UI.faint);
+  const next = game.strata[ui.reached];
+  if (ui.next && next) text(ctx, `next at ${brief(next.need, 60)}, best ${brief(game.best, 60)}`, SX, 349, UI.text);
+  else if (ui.reached && ui.picked < 0) text(ctx, READ[ui.device], SX, 349, UI.faint);
 }
 
 // The view from further up.
